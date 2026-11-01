@@ -1,16 +1,16 @@
 # Handoff DUMP-001: Sichten, Routinen, Trigger und Events im SQL-Dump
 
-Stand: 01.11.2026. Branch `feat/dump-objects`, Basis `main` `5ee57fd`, WIP-Commit `dcbd407`, Abschlusscommit siehe `git log` des Branches.
+Stand: 01.11.2026 (nach Review nachgebessert). Branch `feat/dump-objects`, Basis `main` `5ee57fd`, WIP-Commit `dcbd407`, Abschlusscommit siehe `git log` des Branches.
 Status: **Reviewkandidat, kein unabhängiger Review, nicht integriert.** Zentrale Status-/Planungsdateien wurden nicht geändert.
 
 ## Ergebnis
 
 Der SQL-Dump kann optional Sichten, Routinen, Trigger und Events enthalten (`objects`, `definer=preserve` für MySQL/MariaDB).
 Vertrag: [DUMP-OBJECTS-API](../../contracts/DUMP-OBJECTS-API.md), OpenAPI [api-v0.25.0.json](../../contracts/api-v0.25.0.json)
-(SHA-256 `679081492db0a87879d0e2086d7d2ac31fe448c9fc122ebe3c7a452d2d9a1f10`), additiv und kumulativ auf 0.24, keine neuen Pfade;
+(SHA-256 `7d104dae5c5739808971c477c6f42dc5d111532b8c85f0aad15a3ef760554ded`), additiv und kumulativ auf 0.24, keine neuen Pfade;
 die Optionen laufen über `POST /api/v21/export`, `GET /api/v21/capabilities` meldet zusätzlich `objects_contract_version`, `max_objects`, `max_object_bytes`.
 Die Schemas `ExtendedExportRequest`, `ExtendedExportDriverCapabilities` und `ExtendedExportCapabilities` sind ausschließlich erweitert (Wächter erzwingt das).
-Die Implementierung aus dem WIP-Commit wurde unverändert übernommen; der Round-Trip fand keinen Fehler im Produktcode.
+Die Implementierung stammt aus dem WIP-Commit. Der ursprüngliche Round-Trip fand mit seiner Fixture keinen Fehler; der unabhängige Review fand danach W-1 (siehe Nachbesserung).
 
 ## Dateien
 
@@ -38,9 +38,19 @@ Round-Trip-Beweis je System (Dump, Wiederherstellung, Katalogvergleich):
 
 Befund beim Beweis: Der MariaDB-Client entfernt standardmäßig Kommentare aus Routinenkörpern (Hash wich ab). Das war ein Clienteffekt, kein Dumpfehler; das Script ruft den Client jetzt mit `--comments` auf. Wer Dumps mit dem mysql-/mariadb-Client einspielt, braucht `--comments`, sonst gehen Kommentare in Routinen verloren.
 
+## Nachbesserung nach dem Review (Datei `docs/handoffs/DUMP-001-review.md` auf Branch `review/dump-objects`)
+
+- **W-1 behoben:** Sichten erbten bei MySQL/MariaDB das `sql_mode` der zuletzt geschriebenen Routine (Backslash-Literal unter `NO_BACKSLASH_ESCAPES` wurde still verfälscht). `writeMySQLObject` schreibt jetzt vor jedem Objekt ein `SET SESSION sql_mode`, für Sichten leer. Regressionsprüfung: Fixture mit letzter Prozedur `zz_nbe_p` unter `NO_BACKSLASH_ESCAPES` und Sicht `bs_view` mit Literal `a\b`; der Katalogvergleich ist ohne Fix rot (geprüft) und mit Fix auf MySQL und MariaDB grün.
+- **H-1:** MariaDB-Aggregatfunktionen werden nicht unterstützt (Abbruch mit `unsupported_export`); im Vertrag ehrlich dokumentiert.
+- **H-3:** Events werden aktiv wiederhergestellt, Zeitzone `SYSTEM` ist hostabhängig; im Vertrag dokumentiert.
+- **H-5:** Eine Routinenzeile, die mit `delimiter` beginnt, bricht den Export ab; im Vertrag dokumentiert.
+- **H-8:** Fehlercodes stehen jetzt maschinenlesbar im Schema `ExportObjectErrorCode` (Wächter gleicht mit den Go-Quellen ab); neue Pflichtfelder der Fähigkeitsantwort sind im Vertrag und im Beschreibungstext vermerkt. Neuer SHA-256 siehe oben und `contracts/README.md`.
+- **Als bekannte Einschränkungen ohne Code dokumentiert:** H-2 (PostgreSQL-Routinenkörper nicht qualifiziert, Sprachen `c`/`internal`), H-4 (`IF NOT EXISTS` braucht neue Serverversionen), H-6 (konservative Rechteprüfung), H-7 (64-MiB-Sichtsumme, späte 4-MiB-Prüfung, nur Verweise derselben Datenbank). H-9: dieses Handoff ist angepasst.
+- `scope=server` mit `objects` wurde vom Review live gesondert bestätigt, ein dauerhafter Test fehlt weiter.
+
 ## Offene Punkte
 
-- **Kein unabhängiger Review**, kein Merge, kein Pin, keine Einbindung in die Weboberfläche (Web-Client kennt `objects` nicht; Pin-Bündel 7 und PARITAET/STATUS sind Sache des Leads).
+- Der unabhängige Review liegt vor (Empfehlung: nachbessern, dann freigeben); die Nachbesserung ist nicht erneut geprüft. Kein Merge, kein Pin, keine Einbindung in die Weboberfläche (Web-Client kennt `objects` nicht; Pin-Bündel 7 und PARITAET/STATUS sind Sache des Leads).
 - Der Vertrag trägt noch keine Freigabe. Die Zeile in `contracts/README.md` nennt ihn Reviewkandidat.
 - **MySQL/MariaDB-Serverumfang** (`scope=server` mit `objects`) ist implementiert (je Datenbank `USE`), aber ohne eigenen Livetest; nur `scope=database` ist live bewiesen.
 - **Nicht lokal ausführbar bzw. nicht geprüft:** andere Server-Hauptversionen (MySQL 9, MariaDB 11, PostgreSQL 16/17), Routinen mit Fremd-DEFINER und `preserve` auf einem Konto ohne `SET_USER_ID`, große Objektzahlen nahe 5000 und Definitionen nahe 4 MiB gegen echte Server (nur Limittests mit synthetischen Größen), PostgreSQL mit Erweiterungsobjekten über `CREATE EXTENSION` (werden bewusst ausgelassen), Cross-Dialekt-Restore (nicht Teil des Pakets).

@@ -6,7 +6,7 @@
     "license": {
       "name": "AGPL-3.0-only"
     },
-    "description": "Additiver DUMP-001-Vertrag: optionale Objektklassen (Sichten, Routinen, Trigger, Events) im SQL-Dump ueber POST /api/v21/export, DEFINER preserve fuer MySQL/MariaDB und erweiterte Faehigkeitsfelder; kumulativ auf 0.24. Keine neuen Pfade, keine neue Laufzeit-Versionsnummer der Routen."
+    "description": "Additiver DUMP-001-Vertrag: optionale Objektklassen (Sichten, Routinen, Trigger, Events) im SQL-Dump ueber POST /api/v21/export, DEFINER preserve fuer MySQL/MariaDB und erweiterte Faehigkeitsfelder; kumulativ auf 0.24. Keine neuen Pfade, keine neue Laufzeit-Versionsnummer der Routen. Die Faehigkeitsantwort traegt neue Pflichtfelder (objects, if_not_exists_objects je Treiber; objects_contract_version, max_objects, max_object_bytes): Clients mit striktem v0.24-Schema duerfen die Antwort nicht gegen v0.24 validieren."
   },
   "paths": {
     "/healthz": {
@@ -28620,6 +28620,18 @@
         },
         "required": [
           "history_enabled"
+        ]
+      },
+      "ExportObjectErrorCode": {
+        "type": "string",
+        "description": "Oeffentliche Fehlercodes des Objektexports (Trailer X-Export-Error bzw. error.code); feste deutsche Meldungen, keine Treiberdetails.",
+        "enum": [
+          "export_object_cycle",
+          "export_object_limit",
+          "export_object_privilege",
+          "export_object_too_large",
+          "export_object_unreadable",
+          "export_objects_changed"
         ]
       }
     }

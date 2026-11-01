@@ -15,6 +15,7 @@ source = importlib.util.spec_from_file_location('export_guard', ROOT / 'scripts/
 guard = importlib.util.module_from_spec(source)
 source.loader.exec_module(guard)
 CHANGED = {'ExtendedExportRequest', 'ExtendedExportDriverCapabilities', 'ExtendedExportCapabilities'}
+ADDED = {'ExportObjectErrorCode'}
 
 
 def main():
@@ -23,7 +24,8 @@ def main():
     assert new['info']['version'] == '0.25.0'
     assert set(new['paths']) == set(old['paths']), 'v25 adds no paths'
     changed = {n for n in new['components']['schemas'] if new['components']['schemas'][n] != old['components']['schemas'].get(n)}
-    assert changed == CHANGED, changed
+    assert changed == CHANGED | ADDED, changed
+    assert not ADDED & set(old['components']['schemas'])
     # Widening only: every property of the old schemas stays, definer gains `preserve`.
     for name in CHANGED:
         before, after = old['components']['schemas'][name], new['components']['schemas'][name]
@@ -50,6 +52,10 @@ def main():
     assert re.search(r'ExportMaxObjects = 5000\b', core) and re.search(r'ExportMaxObjectBytes = 4 << 20\b', core)
     caps = new['components']['schemas']['ExtendedExportCapabilities']['properties']
     assert caps['max_objects']['const'] == 5000 and caps['max_object_bytes']['const'] == 4 << 20
+    # Every public object error code in the Go sources is in the contract enum and vice versa.
+    sources = (ROOT / 'internal/database/export_objects.go').read_text() + (ROOT / 'internal/database/export.go').read_text()
+    codes = set(re.findall(r'public\("(export_object[a-z_]*)"', sources))
+    assert codes == set(new['components']['schemas']['ExportObjectErrorCode']['enum']), codes
     count = 0
     for path in sorted((ROOT / 'contracts/fixtures/dump-objects').glob('*.json')):
         name = path.name.split('.')[0]

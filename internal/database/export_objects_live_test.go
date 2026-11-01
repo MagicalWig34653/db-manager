@@ -102,7 +102,11 @@ func liveMySQLFixture(t *testing.T, e *Engine, c core.Connection) {
 		"SET time_zone='+00:00'",
 		"SET SESSION sql_mode='ANSI_QUOTES,NO_BACKSLASH_ESCAPES'",
 		`CREATE PROCEDURE ansi_p() SELECT "note" FROM t WHERE note <> 'a\b'`,
+		// W-1: sorts after every other procedure, so it is the last routine written before the views.
+		"CREATE PROCEDURE zz_nbe_p() SELECT 1",
 		"SET SESSION sql_mode=DEFAULT",
+		// W-1: the last routine runs under NO_BACKSLASH_ESCAPES; the view literal must not inherit it.
+		`CREATE VIEW bs_view AS SELECT 'a\\b' AS x`,
 	)
 }
 

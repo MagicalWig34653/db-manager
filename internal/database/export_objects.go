@@ -974,10 +974,14 @@ func (f *exportFormat) writeMySQLObject(ctx context.Context, conn *sql.Conn, o e
 	if err != nil {
 		return err
 	}
-	s := ""
-	if o.kind != "view" {
-		s += "SET SESSION sql_mode='" + create.sqlMode + "';\n"
+	// SHOW CREATE VIEW has no sql_mode column: views are written under an empty mode so they
+	// never inherit the mode of the previous routine or of the restoring client
+	// (string literals are written with backslash escapes, NO_BACKSLASH_ESCAPES would misread them).
+	mode := create.sqlMode
+	if o.kind == "view" {
+		mode = ""
 	}
+	s := "SET SESSION sql_mode='" + mode + "';\n"
 	if create.charset != "" {
 		s += "SET character_set_client='" + create.charset + "';\n"
 	}

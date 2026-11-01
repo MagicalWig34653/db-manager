@@ -50,7 +50,8 @@ Höchstens 5000 Objekte je Datenbank (`max_objects`).
   bei Events) werden je Objekt gesetzt und danach zurückgestellt. Der Dump ist für einen Client mit
   DELIMITER-Unterstützung oder den Projektimport (`sqlsplit`) gedacht, nicht für die Query-API einzelner Statements.
   Sichten behalten die Schemaqualifizierung der Quelldatenbank: Wiederherstellung nur in einer gleichnamigen Datenbank.
-- PostgreSQL: Alle Namen sind vollqualifiziert, unabhängig vom `search_path` beim Wiederherstellen.
+- PostgreSQL: Köpfe, Signaturen, Sichten und Trigger sind vollqualifiziert, unabhängig vom `search_path` beim Wiederherstellen. Routinenkörper werden unverändert aus `pg_get_functiondef` übernommen: unqualifizierte Namen darin lösen sich beim Ausführen über den `search_path` auf.
+- Sichten schreibt der Dump unter `SET SESSION sql_mode=''` (SHOW CREATE VIEW liefert keinen Modus); sie erben weder den Modus der zuvor geschriebenen Routine noch den des Restore-Clients (Backslash-Literale unter `NO_BACKSLASH_ESCAPES`). Routinen, Trigger und Events tragen ihren eigenen gespeicherten Modus.
 - SQLite: Der Katalogtext wird unverändert ausgegeben, ein Zeilenumbruch schützt den Abschluss vor Zeilenkommentaren.
 
 ## Konsistenz und Fehler
@@ -67,6 +68,25 @@ MySQL/MariaDB prüfen vor dem ersten Ausgabebyte, dass das Konto jede gewählte 
 `export_object_unreadable`, `export_object_privilege`, `export_object_cycle`, `export_objects_changed`.
 Wie jeder Export gilt auch dieser erst nach gültiger Abschlussmarke als vollständig; ein Restore darf nicht vorher beginnen.
 MySQL-DDL committet implizit, ein Transaktionsrahmen macht den Restore nicht atomar.
+
+## Bekannte Einschränkungen
+
+Alle Fälle enden sicher (Abbruch ohne Abschlussmarke oder ausdrücklicher Hinweis), keiner verliert still Daten.
+
+- **MariaDB `AGGREGATE FUNCTION`** und PostgreSQL-Aggregat- und Fensterfunktionen werden nicht exportiert. Eine MariaDB-Aggregatfunktion bricht den Export mit `unsupported_export` ("Objektdefinition hat ein unerwartetes Format") ab, die Meldung nennt den Grund nicht.
+- **Routinenkörper in PostgreSQL** werden nicht umgeschrieben (siehe oben). Funktionen der Sprachen `c` und `internal` werden mitexportiert und können auf dem Ziel scheitern, wenn die Bibliothek fehlt.
+- **Events** werden aktiv wiederhergestellt (Status wie in der Quelle, `STARTS` als lokale Zeit). Die Zeitzone `SYSTEM` ist hostabhängig: auf einem Ziel mit anderer Systemzeit verschiebt sich der Plan, ein Event kann auf dem Ziel sofort laufen (zum Beispiel bei Staging-Kopien). Eine Option für deaktivierte Events gibt es nicht.
+- **`if_not_exists`** für Routinen, Trigger und Events benötigt neue Serverversionen (MySQL ab 8.0.29, bei MariaDB nur neuere Linien); ältere Server scheitern erst beim Restore. Die Fähigkeitsantwort ist nicht versionsabhängig.
+- **`delimiter`-Zeilen:** Beginnt in einer Routine irgendeine Zeile (auch in einem Blockkommentar) nach Leerraum mit `delimiter`, bricht der Export mit `unsupported_export` ab.
+- **Rechteprüfung (MySQL/MariaDB)** ist konservativ: der Grantee wird aus `CURRENT_USER()` gebildet (Benutzernamen mit `@` oder `'` passen nicht), Tabellen- und Rollenrechte zählen nicht. Folge kann ein falsches `export_object_privilege` sein, nie ein stiller Verlust.
+- **Größen:** Zusätzlich zu 5000 Objekten und 4 MiB je Definition werden die Sichttexte einer MySQL-Datenbank für die Abhängigkeitsordnung gesammelt (Summe höchstens 64 MiB, sonst `export_object_limit`). Die 4-MiB-Grenze wird nach dem Lesen der Definition geprüft; der Speicher ist durch die Serverdefinition begrenzt.
+- **MySQL-Sichtreihenfolge** berücksichtigt nur Verweise innerhalb derselben Datenbank. Ändert sich der Text eines Objekts gleichen Namens während des Exports, erkennt das die Namensprüfung nicht (Best-Effort ohne Snapshot).
+
+## Fehlercodes und Fähigkeitsfelder im Vertrag
+
+Das Schema `ExportObjectErrorCode` im OpenAPI-Vertrag listet die neuen Codes (`export_object_*`, `export_objects_changed`); der Wächter
+gleicht es mit den Go-Quellen ab. Die Fähigkeitsantwort trägt neue Pflichtfelder (`objects`, `if_not_exists_objects` je Treiber;
+`objects_contract_version`, `max_objects`, `max_object_bytes`). Ein Client, der die Antwort strikt gegen das v0.24-Schema validiert, schlägt fehl: gegen v0.25 validieren oder unbekannte Felder tolerieren.
 
 ## Fähigkeiten
 
