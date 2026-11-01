@@ -1046,13 +1046,36 @@ func (d *dcRun) myFingerprint(ctx context.Context) (map[string]string, error) {
 		{"indexes", "SELECT TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX, COLUMN_NAME, NON_UNIQUE, SUB_PART, INDEX_TYPE, NULLABLE, INDEX_COMMENT FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX"},
 		{"constraints", "SELECT TABLE_NAME, CONSTRAINT_NAME, CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, CONSTRAINT_NAME, CONSTRAINT_TYPE"},
 		{"foreign_keys", "SELECT k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION, k.COLUMN_NAME, k.REFERENCED_TABLE_SCHEMA, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.UPDATE_RULE, r.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE k LEFT JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND r.TABLE_NAME = k.TABLE_NAME WHERE k.TABLE_SCHEMA = ? AND k.REFERENCED_TABLE_NAME IS NOT NULL ORDER BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION"},
-		{"routines", "SELECT ROUTINE_NAME, ROUTINE_TYPE, DTD_IDENTIFIER, ROUTINE_DEFINITION, IS_DETERMINISTIC, SQL_DATA_ACCESS, SECURITY_TYPE, SQL_MODE, DEFINER FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? ORDER BY ROUTINE_TYPE, ROUTINE_NAME"},
+		{"routines", "SELECT ROUTINE_NAME, ROUTINE_TYPE, DTD_IDENTIFIER, ROUTINE_DEFINITION, IS_DETERMINISTIC, SQL_DATA_ACCESS, SECURITY_TYPE, SQL_MODE, DEFINER, ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? ORDER BY ROUTINE_TYPE, ROUTINE_NAME"},
 		{"parameters", "SELECT SPECIFIC_NAME, ROUTINE_TYPE, ORDINAL_POSITION, PARAMETER_MODE, PARAMETER_NAME, DTD_IDENTIFIER FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = ? ORDER BY ROUTINE_TYPE, SPECIFIC_NAME, ORDINAL_POSITION"},
 		{"triggers", "SELECT TRIGGER_NAME, EVENT_MANIPULATION, EVENT_OBJECT_TABLE, ACTION_ORDER, ACTION_TIMING, ACTION_STATEMENT, SQL_MODE, DEFINER FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ? ORDER BY TRIGGER_NAME"},
 		{"views", "SELECT TABLE_NAME, VIEW_DEFINITION, CHECK_OPTION, DEFINER, SECURITY_TYPE FROM information_schema.VIEWS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME"},
-		{"events", "SELECT EVENT_NAME, EVENT_DEFINITION, EVENT_TYPE, EXECUTE_AT, INTERVAL_VALUE, INTERVAL_FIELD, STATUS, ON_COMPLETION, SQL_MODE, DEFINER FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? ORDER BY EVENT_NAME"},
+		{"events", "SELECT EVENT_NAME, EVENT_DEFINITION, EVENT_TYPE, EXECUTE_AT, INTERVAL_VALUE, INTERVAL_FIELD, STATUS, ON_COMPLETION, SQL_MODE, DEFINER, EVENT_COMMENT FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? ORDER BY EVENT_NAME"},
 	}
 	out := map[string]string{}
+	// Default character set and collation of the database.
+	var cs, co sql.NullString
+	if err := d.env.sess.QueryRowContext(ctx, "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?", d.st.source).Scan(&cs, &co); err != nil {
+		return nil, err
+	}
+	out["schema"] = cs.String + "/" + co.String
+	// The full CREATE TABLE text covers partitions, CHECK expressions, index direction and visibility.
+	// The AUTO_INCREMENT counter is left out: legitimate inserts move it (known limit, see the contract).
+	tables, _, err := d.myTableNames(ctx, d.st.source)
+	if err != nil {
+		return nil, err
+	}
+	names := sortedKeys(tables)
+	h := sha256.New()
+	q := &dcQuoter{driver: "mysql"}
+	for _, n := range names {
+		row, err := myShow(ctx, d.env.sess, "SHOW CREATE TABLE "+q.id(d.st.source, n))
+		if err != nil {
+			return nil, err
+		}
+		fmt.Fprintf(h, "%s\n%s\n", n, myAutoIncRE.ReplaceAllString(row["Create Table"], ""))
+	}
+	out["create_tables"] = hex.EncodeToString(h.Sum(nil))
 	for _, g := range groups {
 		h := sha256.New()
 		err := dcRows(ctx, d.env.sess, g.query, []any{d.st.source}, func(r *sql.Rows) error {
@@ -1099,7 +1122,8 @@ func (d *dcRun) sourceStill(ctx context.Context, pr *core.DBCopyPhaseResult, unl
 	}
 	unchanged, err := d.mysqlSourceUnchanged(ctx)
 	var now map[string]string
-	if err == nil {
+	if err == nil && unchanged {
+		// Only with equal names: under LOCK TABLES an unlocked (new) table cannot be read.
 		now, err = d.myFingerprint(ctx)
 	}
 	if err != nil {
@@ -1112,7 +1136,7 @@ func (d *dcRun) sourceStill(ctx context.Context, pr *core.DBCopyPhaseResult, unl
 	}
 	var changed []string
 	for group, sum := range d.fp {
-		if now[group] != sum {
+		if now != nil && now[group] != sum {
 			changed = append(changed, group)
 		}
 	}

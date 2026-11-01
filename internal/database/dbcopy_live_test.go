@@ -149,6 +149,8 @@ func TestLiveDBCopy(t *testing.T) {
 				t.Run("copy", func(t *testing.T) { dcMySQLCopy(&dcHarness{t: t, e: e, c: c}, test.name == "maria") })
 				t.Run("rename", func(t *testing.T) { dcMySQLRename(&dcHarness{t: t, e: e, c: c}) })
 				t.Run("guards", func(t *testing.T) { dcMySQLRenameGuards(&dcHarness{t: t, e: e, c: c}) })
+				t.Run("mixed", func(t *testing.T) { dcMySQLMixedSchema(&dcHarness{t: t, e: e, c: c}) })
+				t.Run("fingerprint", func(t *testing.T) { dcMySQLFingerprint(&dcHarness{t: t, e: e, c: c}, test.name == "maria") })
 				t.Run("partial", func(t *testing.T) { dcMySQLPartial(&dcHarness{t: t, e: e, c: c}) })
 				t.Run("rights", func(t *testing.T) { dcMySQLRights(&dcHarness{t: t, e: e, c: c}) })
 			} else {
@@ -1074,6 +1076,87 @@ func dcMySQLRenameGuards(h *dcHarness) {
 		t.Fatalf("cancel during the drop: %#v %v", res, err)
 	}
 	for _, n := range []string{"dc_g", "dc_g_to"} {
+		h.exec("DROP DATABASE IF EXISTS " + h.q(n))
+	}
+}
+
+// dcMySQLFingerprint covers the definition gaps of the first fingerprint (re-review N-1) and the
+// changes that must not raise a false alarm.
+func dcMySQLFingerprint(h *dcHarness, maria bool) {
+	t := h.t
+	reset := func() {
+		for _, n := range []string{"dc_f", "dc_f_to"} {
+			h.exec("DROP DATABASE IF EXISTS " + h.q(n))
+		}
+		dcSeedMySQL(h, "dc_f")
+	}
+	r := h.req("dc_f", "dc_f_to")
+	invisible := "ALTER TABLE " + h.q("dc_f", "child") + " ALTER INDEX ix_q INVISIBLE"
+	if maria {
+		invisible = "ALTER TABLE " + h.q("dc_f", "child") + " ALTER INDEX ix_q IGNORED"
+	}
+	audit := h.q("dc_f", "audit")
+	for name, c := range map[string]struct{ setup, change string }{
+		"partition":        {"", "ALTER TABLE " + audit + " PARTITION BY HASH(id) PARTITIONS 2"},
+		"check_expression": {"ALTER TABLE " + audit + " ADD CONSTRAINT ck_msg CHECK (CHAR_LENGTH(msg) > 0)", "ALTER TABLE " + audit + " DROP CONSTRAINT ck_msg, ADD CONSTRAINT ck_msg CHECK (CHAR_LENGTH(msg) > 1)"},
+		"index_direction":  {"ALTER TABLE " + h.q("dc_f", "child") + " ADD INDEX ix_q (qty ASC)", "ALTER TABLE " + h.q("dc_f", "child") + " DROP INDEX ix_q, ADD INDEX ix_q (qty DESC)"},
+		"index_invisible":  {"ALTER TABLE " + h.q("dc_f", "child") + " ADD INDEX ix_q (qty)", invisible},
+		"routine_comment":  {"", "ALTER FUNCTION " + h.q("dc_f", "fn_double") + " COMMENT 'changed'"},
+		"event_comment":    {"", "ALTER EVENT " + h.q("dc_f", "ev_daily") + " COMMENT 'changed'"},
+		"database_charset": {"", "ALTER DATABASE " + h.q("dc_f") + " CHARACTER SET latin1 COLLATE latin1_bin"},
+	} {
+		reset()
+		if c.setup != "" {
+			h.exec(c.setup)
+		}
+		change := c.change
+		h.hooks(&dbCopyHooks{beforeLock: func() { h.exec(change) }})
+		_, res := h.run(core.OpDatabaseRename, r)
+		h.hooks(nil)
+		if res.Outcome != "partial" || res.Reason != "source_changed" || res.SourceState != "intact" || !h.schemaExists("dc_f") {
+			t.Fatalf("%s: not detected: %#v", name, res)
+		}
+	}
+	// No false alarms: statistics, insert and delete of the same row, a no-op.
+	for name, change := range map[string]func(){
+		"analyze": func() { h.exec("ANALYZE TABLE " + h.q("dc_f", "parent")) },
+		"insert_delete": func() {
+			h.exec("INSERT INTO " + h.q("dc_f", "audit") + " (msg) VALUES ('tmp')")
+			h.exec("DELETE FROM " + h.q("dc_f", "audit") + " WHERE msg = 'tmp'")
+		},
+		"noop": func() { h.exec("ALTER TABLE " + h.q("dc_f", "audit") + " COMMENT = ''") },
+	} {
+		reset()
+		change := change
+		h.hooks(&dbCopyHooks{beforeLock: change})
+		_, res := h.run(core.OpDatabaseRename, r)
+		h.hooks(nil)
+		if res.Outcome != "completed" || h.schemaExists("dc_f") {
+			t.Fatalf("%s: false alarm: %#v", name, res)
+		}
+	}
+	h.exec("DROP DATABASE IF EXISTS " + h.q("dc_f_to"))
+}
+
+// dcMariaMixedSchema isolates the trigger error seen in the review probe (re-review N-2).
+func dcMySQLMixedSchema(h *dcHarness) {
+	t := h.t
+	for _, n := range []string{"dc_m", "dc_m_to"} {
+		h.exec("DROP DATABASE IF EXISTS " + h.q(n))
+	}
+	d := h.q("dc_m")
+	h.exec("CREATE DATABASE " + d)
+	h.exec("CREATE TABLE " + d + ".t (id INT NOT NULL, v INT, w INT, CONSTRAINT ck CHECK (v >= 0)) ENGINE=InnoDB")
+	h.exec("CREATE TABLE " + d + ".p (id INT NOT NULL, d DATE) ENGINE=InnoDB PARTITION BY RANGE (id) (PARTITION p0 VALUES LESS THAN (10), PARTITION p1 VALUES LESS THAN MAXVALUE)")
+	h.exec("CREATE TRIGGER " + d + ".tr BEFORE INSERT ON " + d + ".t FOR EACH ROW SET NEW.w = 1")
+	h.exec("CREATE EVENT " + d + ".ev ON SCHEDULE EVERY 1 DAY DO SELECT 1")
+	h.exec("INSERT INTO " + d + ".t (id, v) VALUES (1, 1)")
+	_, res := h.run(core.OpDatabaseCopy, h.req("dc_m", "dc_m_to"))
+	h.completed(res)
+	if h.text("SELECT w FROM "+h.q("dc_m_to", "t")) != "1" || h.text("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'dc_m_to'") != "1" {
+		t.Fatalf("mixed schema copy %#v", res)
+	}
+	for _, n := range []string{"dc_m", "dc_m_to"} {
 		h.exec("DROP DATABASE IF EXISTS " + h.q(n))
 	}
 }

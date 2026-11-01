@@ -100,7 +100,7 @@ bei der Umbenennung `drop_source` und `enable_events`. `content=structure` läss
   Kopie `READ`), Zeilenzahlen und `CHECKSUM TABLE` aller Tabellen werden erneut verglichen (Abweichung: nichts wird gelöscht), `DROP TABLE`,
   `UNLOCK TABLES`, `DROP DATABASE`. Die Quelle wird nie gelöscht, solange ein Objekt fehlte, die Verifikation nicht bestanden ist oder die
   Prüfung unter der Sperre abweicht. Dazu merkt sich die Ausführung zu Beginn je Gruppe einen Hash der Definitionen der Quelle (Tabellenoptionen,
-  Spalten, Indizes, Constraints, Fremdschlüssel, Routinen samt Parametern, Trigger, Sichten, Ereignisse) und vergleicht ihn zusammen mit den Objektnamen
+  Spalten, Indizes, Constraints, Fremdschlüssel, Routinen samt Parametern und Kommentaren, Trigger, Sichten, Ereignisse samt Kommentaren, der vollständige `SHOW CREATE TABLE`-Text je Tabelle ohne AUTO_INCREMENT-Zähler (damit Partitionen, CHECK-Ausdrücke, Indexrichtung und -sichtbarkeit), Standardzeichensatz und -kollation der Datenbank) und vergleicht ihn zusammen mit den Objektnamen
   (1) vor dem Löschen, (2) unter `LOCK TABLES` unmittelbar vor `DROP TABLE` und (3) nach dem Löschen der Tabellen unmittelbar vor `DROP DATABASE`
   (dort: nur Sichten, Routinen und Ereignisse dürfen noch vorhanden sein, mit unveränderter Definition). Eine Abweichung in (1) oder (2) lässt die
   Quelle unverändert (`partial`, `reason=source_changed`, `source_state=intact`, `verification.mismatches` mit `definition_changed` oder
@@ -131,6 +131,13 @@ bei der Umbenennung `drop_source` und `enable_events`. `content=structure` läss
   Verbindung darf nicht auf der Quelle liegen und keine andere Sitzung darf sie benutzen (soweit für die Rolle sichtbar); es wird nicht
   gewartet und keine Sitzung beendet, der Plan meldet `blockers`. Die Vorlagenkopie übernimmt Rechte und Eigentümer; nur `content=structure_and_data`
   ist möglich. `include` ist nicht zulässig. Die Verifikation prüft den Katalog (neuer Name vorhanden, alter nach der Umbenennung weg).
+
+## Bekannte Grenzen der Quellprüfung
+
+Nicht verglichen wird der AUTO_INCREMENT-Zähler der Quelltabellen: Er bewegt sich durch rechtmäßige Inserts und Löschungen, und die Kopie setzt ihren Zähler beim Kopieren
+(ein später in der Quelle vergrößerter Zähler geht beim Löschen verloren; Zeilen werden unter der Sperre über Zeilenzahl und Prüfsumme verglichen). Ebenso nicht
+erfasst sind Rechte und alles, was `SHOW CREATE TABLE` und die genannten Katalogsichten nicht zeigen. Statistikläufe (`ANALYZE TABLE`), Einfügen und Löschen derselben Zeile
+und Änderungen ohne Wirkung lösen keinen Alarm aus (Livetests).
 
 ## Grenzen
 
