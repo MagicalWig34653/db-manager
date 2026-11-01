@@ -29508,7 +29508,26 @@
             "minimum": 0
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "canceled",
+              "timeout",
+              "connection_error",
+              "verification_failed",
+              "verification_unavailable",
+              "source_changed",
+              "blocked",
+              "objects_failed",
+              "copy_incomplete",
+              "permission_denied",
+              "object_exists",
+              "object_not_found",
+              "dependency_blocks",
+              "lock_timeout",
+              "in_use",
+              "invalid_value",
+              "database_error"
+            ]
           },
           "message": {
             "type": "string"
@@ -29554,7 +29573,26 @@
             "type": "string"
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "canceled",
+              "timeout",
+              "connection_error",
+              "verification_failed",
+              "verification_unavailable",
+              "source_changed",
+              "blocked",
+              "objects_failed",
+              "copy_incomplete",
+              "permission_denied",
+              "object_exists",
+              "object_not_found",
+              "dependency_blocks",
+              "lock_timeout",
+              "in_use",
+              "invalid_value",
+              "database_error"
+            ]
           },
           "message": {
             "type": "string"
@@ -29583,7 +29621,9 @@
               "still_present",
               "row_count_differs",
               "checksum_differs",
-              "checksum_unavailable"
+              "checksum_unavailable",
+              "definition_changed",
+              "objects_changed"
             ]
           }
         }
@@ -29664,7 +29704,26 @@
             ]
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "canceled",
+              "timeout",
+              "connection_error",
+              "verification_failed",
+              "verification_unavailable",
+              "source_changed",
+              "blocked",
+              "objects_failed",
+              "copy_incomplete",
+              "permission_denied",
+              "object_exists",
+              "object_not_found",
+              "dependency_blocks",
+              "lock_timeout",
+              "in_use",
+              "invalid_value",
+              "database_error"
+            ]
           },
           "message": {
             "type": "string"
@@ -29725,7 +29784,103 @@
           "next_step": {
             "type": "string"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "outcome": {
+                  "const": "completed"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "verification": {
+                  "properties": {
+                    "state": {
+                      "const": "passed"
+                    }
+                  }
+                },
+                "target_state": {
+                  "enum": [
+                    "complete",
+                    "renamed"
+                  ]
+                },
+                "source_state": {
+                  "enum": [
+                    "intact",
+                    "removed"
+                  ]
+                },
+                "failures": {
+                  "maxItems": 0
+                },
+                "can_resume": {
+                  "const": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "outcome": {
+                  "enum": [
+                    "rejected",
+                    "partial",
+                    "outcome_unknown"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "reason"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "source_state": {
+                  "const": "intact"
+                },
+                "can_resume": {
+                  "const": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "target_state": {
+                  "const": "renamed"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "action": {
+                  "const": "database_rename"
+                },
+                "source_state": {
+                  "const": "removed"
+                }
+              }
+            }
+          }
+        ]
       },
       "DBCopyDriverCapabilities": {
         "type": "object",

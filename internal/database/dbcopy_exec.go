@@ -3,7 +3,9 @@ package database
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"sort"
 	"strconv"
@@ -115,6 +117,15 @@ func (d *dcRun) mysql(ctx context.Context) core.DBCopyResult {
 	st := d.st
 	d.res = dcNewResult(st)
 	d.captureMySQLSession(ctx)
+	if st.rename {
+		// Definition fingerprint of the source, compared again before anything is dropped.
+		fp, err := d.myFingerprint(ctx)
+		if err != nil {
+			reason, _ := dcClassify(ctx, err)
+			d.halt, d.haltReason = haltFailed, reason
+		}
+		d.fp = fp
+	}
 	for _, ph := range st.phases {
 		pr := d.phase(ph.id)
 		if d.halt != haltNone || d.skipRest {
@@ -128,6 +139,20 @@ func (d *dcRun) mysql(ctx context.Context) core.DBCopyResult {
 		case "verify":
 			d.mysqlVerify(ctx, pr)
 		case "drop_source":
+			if d.e.dcHooks != nil && d.e.dcHooks.beforeDrop != nil {
+				d.e.dcHooks.beforeDrop()
+			}
+			if err := ctx.Err(); err != nil {
+				// Nothing was sent yet: the source stays, the copy is complete.
+				reason := ctxReason(ctx)
+				pr.Status, pr.Reason, pr.Message = "skipped", reason, dcReasonText(reason)+" Die Quelle wurde nicht gelöscht."
+				d.skipDrop(reason)
+				continue
+			}
+			// From here on the caller can no longer cancel: a drop either never starts or runs to its end.
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), dcDropTimeout)
+			defer cancel()
 			d.mysqlDropSource(ctx, pr)
 		default:
 			d.runPhase(ctx, ph, pr)
@@ -135,6 +160,9 @@ func (d *dcRun) mysql(ctx context.Context) core.DBCopyResult {
 	}
 	return d.mysqlFinish()
 }
+
+// dcDropTimeout bounds the drop phase and the following event activation once they are detached from the caller.
+const dcDropTimeout = 10 * time.Minute
 
 type dcRestore struct {
 	query string
@@ -461,18 +489,7 @@ func (d *dcRun) mysqlDropSource(ctx context.Context, pr *core.DBCopyPhaseResult)
 	if d.e.dcHooks != nil && d.e.dcHooks.beforeLock != nil {
 		d.e.dcHooks.beforeLock()
 	}
-	unchanged, err := d.mysqlSourceUnchanged(ctx)
-	if err != nil {
-		reason, _ := dcClassify(ctx, err)
-		pr.Status, pr.Reason, pr.Message = "failed", reason, "Die Quelle konnte vor dem Löschen nicht geprüft werden; sie wurde nicht verändert."
-		d.skipDrop(reason)
-		d.dropFailure(ctx, pr, reason, false)
-		return
-	}
-	if !unchanged {
-		pr.Status, pr.Reason, pr.Message = "failed", "source_changed", dcReasonText("source_changed")+" Die Quelle wurde nicht gelöscht."
-		d.fail("drop_source", dcStep{kind: "database", name: st.source}, "source_changed")
-		d.skipDrop("source_changed")
+	if !d.sourceStill(ctx, pr, nil) {
 		return
 	}
 	for _, step := range st.steps {
@@ -486,7 +503,13 @@ func (d *dcRun) mysqlDropSource(ctx context.Context, pr *core.DBCopyPhaseResult)
 			}
 			continue
 		}
-		if err = d.execStep(ctx, step); err != nil {
+		if step.kind == "database" {
+			// Last look before DROP DATABASE: only the expected views, routines and events may remain.
+			if !d.finalSourceCheck(ctx, pr) {
+				return
+			}
+		}
+		if err := d.execStep(ctx, step); err != nil {
 			reason, definite := dcClassify(ctx, err)
 			d.fail("drop_source", step, reason)
 			d.dropFailure(ctx, pr, reason, definite)
@@ -580,6 +603,10 @@ func (d *dcRun) dropTables(ctx context.Context, pr *core.DBCopyPhaseResult, step
 		d.skipDrop("verification_failed")
 		return false
 	}
+	// Under the lock: names and definitions must still be those of the start.
+	if !d.sourceStill(ctx, pr, unlock) {
+		return false
+	}
 	if _, err := sess.exec(ctx, step.stmts[1]); err != nil {
 		unlock()
 		return fail(err)
@@ -634,6 +661,9 @@ func (d *dcRun) mysqlFinish() core.DBCopyResult {
 			res.TargetState = "complete"
 		}
 		res.NextStep = "Quelle und Ziel im Katalog prüfen. Danach mit neuer Vorschau und resume=true fortsetzen oder die Zieldatenbank von Hand entfernen."
+		if res.TargetState == "complete" {
+			res.NextStep = "Die Kopie war vollständig, als das Löschen der Quelle begann. Quelle und Ziel im Katalog prüfen; fehlende Quelltabellen sind nicht wiederherstellbar, die Kopie ist die Referenz. Kein resume."
+		}
 	case (d.halt == haltFailed || d.halt == haltCanceled) && !d.wrote:
 		res.Outcome, res.Reason = string(dbplan.StatusRejected), d.haltReason
 		res.Message = dcReasonText(d.haltReason) + " Es wurde nichts geändert."
@@ -651,11 +681,11 @@ func (d *dcRun) mysqlFinish() core.DBCopyResult {
 			res.TargetState = "partial"
 			res.Message = dcReasonText(d.haltReason) + " Der Teilzustand steht je Phase und Objekt in phases und failures."
 			res.NextStep = "Neue Vorschau mit resume=true setzt die Kopie in der vorhandenen Zieldatenbank fort."
-		case d.skipReason == "source_changed":
-			res.Reason = "source_changed"
+		case d.skipReason == "source_changed" || d.skipReason == "canceled" || d.skipReason == "timeout":
+			res.Reason = d.skipReason
 			res.TargetState = "complete"
-			res.Message = "Die Kopie ist angelegt, aber die Quelle hat sich seit der Vorschau geändert und wurde deshalb nicht gelöscht."
-			res.NextStep = "Neue Vorschau laden; die Quelle blieb unverändert."
+			res.Message = "Die Kopie ist vollständig angelegt, die Quelle wurde aber nicht gelöscht (" + dcReasonText(d.skipReason) + ") und ist unverändert."
+			res.NextStep = "Die Kopie ist nutzbar. Zieldatenbank löschen und die Umbenennung neu planen (Quelle ist noch vorhanden) oder die Quelle nach Prüfung von Hand löschen. Kein resume."
 		case failures && !dropped:
 			res.Reason = "objects_failed"
 			res.TargetState = "partial"
@@ -1004,4 +1034,157 @@ func sortedKeys(m map[string]bool) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// myFingerprint hashes the definitions of the source per group (tables,
+// columns, indexes, constraints, routines, parameters, triggers, views,
+// events). Row data is compared separately by counts and checksums.
+func (d *dcRun) myFingerprint(ctx context.Context) (map[string]string, error) {
+	groups := []struct{ name, query string }{
+		{"tables", "SELECT TABLE_NAME, TABLE_TYPE, ENGINE, TABLE_COLLATION, CREATE_OPTIONS, TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME"},
+		{"columns", "SELECT TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, COLUMN_DEFAULT, IS_NULLABLE, COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, COLUMN_KEY, EXTRA, GENERATION_EXPRESSION, COLUMN_COMMENT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, ORDINAL_POSITION"},
+		{"indexes", "SELECT TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX, COLUMN_NAME, NON_UNIQUE, SUB_PART, INDEX_TYPE, NULLABLE, INDEX_COMMENT FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX"},
+		{"constraints", "SELECT TABLE_NAME, CONSTRAINT_NAME, CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, CONSTRAINT_NAME, CONSTRAINT_TYPE"},
+		{"foreign_keys", "SELECT k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION, k.COLUMN_NAME, k.REFERENCED_TABLE_SCHEMA, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.UPDATE_RULE, r.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE k LEFT JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND r.TABLE_NAME = k.TABLE_NAME WHERE k.TABLE_SCHEMA = ? AND k.REFERENCED_TABLE_NAME IS NOT NULL ORDER BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION"},
+		{"routines", "SELECT ROUTINE_NAME, ROUTINE_TYPE, DTD_IDENTIFIER, ROUTINE_DEFINITION, IS_DETERMINISTIC, SQL_DATA_ACCESS, SECURITY_TYPE, SQL_MODE, DEFINER FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? ORDER BY ROUTINE_TYPE, ROUTINE_NAME"},
+		{"parameters", "SELECT SPECIFIC_NAME, ROUTINE_TYPE, ORDINAL_POSITION, PARAMETER_MODE, PARAMETER_NAME, DTD_IDENTIFIER FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = ? ORDER BY ROUTINE_TYPE, SPECIFIC_NAME, ORDINAL_POSITION"},
+		{"triggers", "SELECT TRIGGER_NAME, EVENT_MANIPULATION, EVENT_OBJECT_TABLE, ACTION_ORDER, ACTION_TIMING, ACTION_STATEMENT, SQL_MODE, DEFINER FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ? ORDER BY TRIGGER_NAME"},
+		{"views", "SELECT TABLE_NAME, VIEW_DEFINITION, CHECK_OPTION, DEFINER, SECURITY_TYPE FROM information_schema.VIEWS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME"},
+		{"events", "SELECT EVENT_NAME, EVENT_DEFINITION, EVENT_TYPE, EXECUTE_AT, INTERVAL_VALUE, INTERVAL_FIELD, STATUS, ON_COMPLETION, SQL_MODE, DEFINER FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? ORDER BY EVENT_NAME"},
+	}
+	out := map[string]string{}
+	for _, g := range groups {
+		h := sha256.New()
+		err := dcRows(ctx, d.env.sess, g.query, []any{d.st.source}, func(r *sql.Rows) error {
+			cols, err := r.Columns()
+			if err != nil {
+				return err
+			}
+			vals := make([]sql.NullString, len(cols))
+			ptrs := make([]any, len(cols))
+			for i := range vals {
+				ptrs[i] = &vals[i]
+			}
+			if err = r.Scan(ptrs...); err != nil {
+				return err
+			}
+			for _, v := range vals {
+				if v.Valid {
+					fmt.Fprintf(h, "%d:%s|", len(v.String), v.String)
+				} else {
+					h.Write([]byte("NULL|"))
+				}
+			}
+			h.Write([]byte{'\n'})
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		out[g.name] = hex.EncodeToString(h.Sum(nil))
+	}
+	return out, nil
+}
+
+// sourceStill compares names and definitions of the source with the start of the
+// run. On any difference or failure the source stays and the run reports partial.
+// unlock, when set, releases a table lock first. Without it the call is the first
+// check before the lock is taken.
+func (d *dcRun) sourceStill(ctx context.Context, pr *core.DBCopyPhaseResult, unlock func()) bool {
+	st := d.st
+	release := func() {
+		if unlock != nil {
+			unlock()
+		}
+	}
+	unchanged, err := d.mysqlSourceUnchanged(ctx)
+	var now map[string]string
+	if err == nil {
+		now, err = d.myFingerprint(ctx)
+	}
+	if err != nil {
+		release()
+		reason, _ := dcClassify(ctx, err)
+		pr.Status, pr.Reason, pr.Message = "failed", reason, "Die Quelle konnte vor dem Löschen nicht geprüft werden; sie wurde nicht gelöscht."
+		d.fail("drop_source", dcStep{kind: "database", name: st.source}, reason)
+		d.skipDrop(reason)
+		return false
+	}
+	var changed []string
+	for group, sum := range d.fp {
+		if now[group] != sum {
+			changed = append(changed, group)
+		}
+	}
+	sort.Strings(changed)
+	if unchanged && len(changed) == 0 {
+		return true
+	}
+	release()
+	for _, group := range changed {
+		d.mismatch(group, st.source, "definition_changed")
+	}
+	if !unchanged {
+		d.mismatch("catalog", st.source, "objects_changed")
+	}
+	d.res.Verification.State = "failed"
+	pr.Status, pr.Reason, pr.Message = "failed", "source_changed", dcReasonText("source_changed")+" Die Quelle wurde nicht gelöscht."
+	d.fail("drop_source", dcStep{kind: "database", name: st.source}, "source_changed")
+	d.skipDrop("source_changed")
+	return false
+}
+
+// finalSourceCheck runs right before DROP DATABASE, after the base tables are gone:
+// only the planned views, routines and events may be left, and their definitions
+// must be unchanged. A difference keeps the database (and the objects in it).
+func (d *dcRun) finalSourceCheck(ctx context.Context, pr *core.DBCopyPhaseResult) bool {
+	st := d.st
+	fail := func(reason string, mismatches ...string) bool {
+		for _, m := range mismatches {
+			d.mismatch(m, st.source, "definition_changed")
+		}
+		step := dcStep{kind: "database", name: st.source}
+		d.fail("drop_source", step, reason)
+		pr.Status, pr.Reason, pr.Message = "failed", reason, dcReasonText(reason)+" Die Datenbank wurde nicht gelöscht."
+		d.halt, d.haltReason = haltFailed, reason
+		d.res.SourceState = "partially_removed"
+		return false
+	}
+	tables, other, err := d.myTableNames(ctx, st.source)
+	if err != nil {
+		reason, _ := dcClassify(ctx, err)
+		return fail(reason)
+	}
+	sets, err := myTargetSets(ctx, d.env.sess, st.source)
+	if err != nil {
+		reason, _ := dcClassify(ctx, err)
+		return fail(reason)
+	}
+	expected := map[string]bool{}
+	for _, n := range st.srcObjects["view"] {
+		expected[n] = true
+	}
+	// Remaining relations: the views (as base tables or other kinds there must be none).
+	if len(tables) > 0 || other > 0 || !sameSet(sets["view"], st.srcObjects["view"]) ||
+		!sameSet(sets["procedure"], st.srcObjects["procedure"]) || !sameSet(sets["function"], st.srcObjects["function"]) || !sameSet(sets["event"], st.srcObjects["event"]) {
+		d.mismatch("catalog", st.source, "objects_changed")
+		d.res.Verification.State = "failed"
+		return fail("source_changed")
+	}
+	now, err := d.myFingerprint(ctx)
+	if err != nil {
+		reason, _ := dcClassify(ctx, err)
+		return fail(reason)
+	}
+	var changed []string
+	for _, group := range []string{"routines", "parameters", "views", "events"} {
+		if now[group] != d.fp[group] {
+			changed = append(changed, group)
+		}
+	}
+	if len(changed) > 0 {
+		d.res.Verification.State = "failed"
+		return fail("source_changed", changed...)
+	}
+	return true
 }

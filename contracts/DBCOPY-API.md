@@ -27,7 +27,8 @@ Dazu `GET /api/v26/capabilities`. Beide Routen eines Paares nehmen dieselben Fel
    (`confirmation.current_database`), verlangt die Umbenennung zusätzlich `confirm.acknowledge_current_database=true`.
 3. **Einmalig:** Ein bestätigter Plan wird mit dem ersten Ausführungsversuch verbraucht, auch wenn dieser scheitert oder unbekannt endet;
    dieselbe Bestätigung wirkt kein zweites Mal (409 `plan_mismatch`). Die Verbrauchsliste liegt nur im Speicher und geht mit einem Neustart
-   verloren. Pro Server und Name läuft höchstens ein Kopier- oder Umbenennungsvorgang; ein zweiter wird mit 409 `database_busy`
+   verloren; jede neue Vorschau mit gleichem Plan-Hash macht die Bestätigung wieder gültig (gemeinsames Verhalten der Plan-und-Bestätigung-Pakete), und der
+   Hash enthält weder Host noch Port. Die Aussage gilt also bis zur nächsten Vorschau. Pro Server und Name läuft höchstens ein Kopier- oder Umbenennungsvorgang; ein zweiter wird mit 409 `database_busy`
    abgewiesen, ohne den Plan zu verbrauchen.
 4. **Antwort:** immer `200` mit `outcome` (siehe nächsten Abschnitt), Phasenbericht, Fehlerliste, Verifikation und nächstem Schritt.
 
@@ -98,10 +99,21 @@ bei der Umbenennung `drop_source` und `enable_events`. `content=structure` läss
   Quelle wird mit dem Plan verglichen (neue oder fehlende Objekte: `source_changed`, nichts wird gelöscht), `LOCK TABLES` (Quelle `WRITE`,
   Kopie `READ`), Zeilenzahlen und `CHECKSUM TABLE` aller Tabellen werden erneut verglichen (Abweichung: nichts wird gelöscht), `DROP TABLE`,
   `UNLOCK TABLES`, `DROP DATABASE`. Die Quelle wird nie gelöscht, solange ein Objekt fehlte, die Verifikation nicht bestanden ist oder die
-  Prüfung unter der Sperre abweicht. Nicht kopierbare Tabellenarten (zum Beispiel MariaDB-Sequenzen und systemversionierte Tabellen) und unlesbare
+  Prüfung unter der Sperre abweicht. Dazu merkt sich die Ausführung zu Beginn je Gruppe einen Hash der Definitionen der Quelle (Tabellenoptionen,
+  Spalten, Indizes, Constraints, Fremdschlüssel, Routinen samt Parametern, Trigger, Sichten, Ereignisse) und vergleicht ihn zusammen mit den Objektnamen
+  (1) vor dem Löschen, (2) unter `LOCK TABLES` unmittelbar vor `DROP TABLE` und (3) nach dem Löschen der Tabellen unmittelbar vor `DROP DATABASE`
+  (dort: nur Sichten, Routinen und Ereignisse dürfen noch vorhanden sein, mit unveränderter Definition). Eine Abweichung in (1) oder (2) lässt die
+  Quelle unverändert (`partial`, `reason=source_changed`, `source_state=intact`, `verification.mismatches` mit `definition_changed` oder
+  `objects_changed`). Eine Abweichung in (3) lässt die Datenbank samt dem Neuen bestehen, die Basistabellen sind dann schon gelöscht
+  (`partial`, `source_state=partially_removed`, die Kopie ist die Referenz, kein `resume`). Nicht kopierbare Tabellenarten (zum Beispiel MariaDB-Sequenzen und systemversionierte Tabellen) und unlesbare
   Definitionen blockieren die Umbenennung (`blockers`), weil das Löschen sie vernichten würde. Fremdschlüssel anderer Datenbanken auf die
-  Quelle blockieren sie ebenfalls (`dependencies` mit Wirkung `blocks`); beim Kopieren sind sie `info`. Restrisiko: Objekte, die zwischen
-  der letzten Katalogprüfung und `DROP DATABASE` neu entstehen, werden mit der Datenbank gelöscht.
+  Quelle blockieren sie ebenfalls (`dependencies` mit Wirkung `blocks`); beim Kopieren sind sie `info`. Verbleibendes Zeitfenster (ehrlich, nicht
+  schließbar): Sichten, Routinen, Trigger, Ereignisse und neue Tabellen sind nicht gesperrt. Änderungen oder neue Objekte nach der jeweils letzten
+  Prüfung (zwischen (2) und `DROP TABLE`, zwischen (3) und `DROP DATABASE`, Größenordnung Millisekunden) gehen mit der Datenbank verloren. Änderungen
+  der Definition einer Tabelle erkennt der Hash nur bis (2). Das Warten auf `LOCK TABLES` blockiert bis zu 10 Sekunden auch Leser der Quelle
+  (Sitzungslimit `lock_wait_timeout`); danach bleibt die Quelle bestehen (`partial`, `lock_timeout`). Ab dem Beginn der Löschphase löst sich
+  die Ausführung vom Kontext des Aufrufers (eigenes Limit 10 Minuten): ein Abbruch durch den Aufrufer kann das Löschen nicht mehr
+  zwischen `DROP TABLE` und `DROP DATABASE` unterbrechen; davor führt ein Abbruch zu `partial`/`canceled` mit unveränderter Quelle.
 
 ## PostgreSQL im Einzelnen
 
@@ -112,6 +124,7 @@ bei der Umbenennung `drop_source` und `enable_events`. `content=structure` läss
   Rechte, Eigentümer, Kommentare an Sichten und Funktionen, Regeln, Sicherheitsrichtlinien, Statistikobjekte. Benutzerdefinierte Typen
   blockieren den Plan. Tritt ein Abbruch vor dem Commit auf, ist das Ergebnis `outcome_unknown` (der Server verwirft die Transaktion, die
   Antwort kann es nicht bestätigen); in der Transaktion bereits ausgeführte Phasen zählen als `not_started`, weil nichts bestehen bleibt.
+* Das Schema `public` wird nicht umbenannt (`blockers`); beim Kopieren warnt der Plan.
 * **Schema umbenennen:** `ALTER SCHEMA ... RENAME TO` mit Prüfung in derselben Transaktion. Nicht nachgeführt werden Namen in Texten
   (Funktionskörper, dynamisches SQL, `search_path`-Einstellungen, Anwendungen).
 * **Datenbank kopieren und umbenennen:** `CREATE DATABASE ... TEMPLATE` und `ALTER DATABASE ... RENAME TO` sind einzelne Anweisungen. Die
@@ -135,3 +148,12 @@ Nach `completed`, `partial` und `outcome_unknown` die Aktion sperren und für je
 bestätigen lassen. Kein automatischer Retry; `resume=true` ist eine neue, ausdrücklich bestätigte Aktion. Die Prüfung `check-dbcopy-contract.py`
 bindet v1 bis v24 per SHA-256, fordert strikte Schemas und prüft die Fixtures unter `fixtures/dbcopy/`; echte Serverantworten werden mit
 `scripts/test-dbcopy.py` erzeugt und gegen dieselben Schemas validiert.
+
+## Gründe und Invarianten
+
+`reason` (Ergebnis, Phase, Fehler) ist ein Enum: `canceled`, `timeout`, `connection_error`, `verification_failed`, `verification_unavailable`,
+`source_changed`, `blocked`, `objects_failed`, `copy_incomplete`, `permission_denied`, `object_exists`, `object_not_found`, `dependency_blocks`,
+`lock_timeout`, `in_use`, `invalid_value`, `database_error`. Ein Go-Test gleicht das Enum mit den Gründen des Codes ab. Das Schema erzwingt:
+`completed` verlangt `verification.state=passed`, leere `failures`, `can_resume=false`, `target_state` `complete` oder `renamed` und `source_state` `intact`
+oder `removed`; `rejected`, `partial` und `outcome_unknown` tragen einen `reason`; `rejected` verlangt `source_state=intact` und `can_resume=false`;
+`target_state=renamed` verlangt `database_rename` und `source_state=removed`. Die Fixtures mit Endung `.invalid.json` belegen jede dieser Regeln.

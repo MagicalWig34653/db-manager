@@ -47,7 +47,7 @@
     "USE `dc_dst`",
     "SET SESSION sql_mode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
     "SET SESSION collation_connection = 'utf8mb4_general_ci'",
-    "CREATE DEFINER=`root`@`%` EVENT `ev_daily` ON SCHEDULE EVERY 1 DAY STARTS '2026-11-02 12:21:33' ON COMPLETION NOT PRESERVE ENABLE DO INSERT INTO audit (msg) VALUES ('event')",
+    "CREATE DEFINER=`root`@`%` EVENT `ev_daily` ON SCHEDULE EVERY 1 DAY STARTS '2026-11-02 15:10:48' ON COMPLETION NOT PRESERVE ENABLE DO INSERT INTO audit (msg) VALUES ('event')",
     "ALTER EVENT `dc_dst`.`ev_daily` DISABLE"
   ],
   "warnings": [
@@ -223,5 +223,5 @@
     "target_name": "",
     "current_database": false
   },
-  "plan_sha256": "b4cad75aaeb331650410a0c2ccc7a0fafaf814e9dbf45d17971cc7eefef5d090"
+  "plan_sha256": "7c82eec4adf783a9f9d33a2879e1a004367b42f6fc803c955327e5924f1453c3"
 }

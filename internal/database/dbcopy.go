@@ -33,6 +33,7 @@ const dcDigestVersion = "dbcopy/v1"
 type dbCopyHooks struct {
 	beforeStep func(phase, kind, name string)
 	beforeLock func()
+	beforeDrop func() // before the drop phase of a rename starts (the caller can still cancel)
 }
 
 type dcPhase struct {
@@ -448,6 +449,7 @@ type dcRun struct {
 	skipRest   bool // the drop phase was skipped; later phases are skipped too
 	skipReason string
 	verified   bool
+	fp         map[string]string // definition fingerprint of the source at the start of a rename
 	restore    []dcRestore
 }
 

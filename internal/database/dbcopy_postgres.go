@@ -224,6 +224,13 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 	if !create {
 		block("Der Datenbankbenutzer hat kein CREATE-Recht auf der Datenbank.")
 	}
+	if src == "public" {
+		if rename {
+			block("Das Schema public wird nicht umbenannt: Erweiterungen, der Standard-search_path und Anwendungen verweisen darauf.")
+		} else {
+			warn("Das Schema public wird kopiert: Erweiterungsobjekte (zum Beispiel Funktionen von Erweiterungen) und Rechte werden nicht übernommen.")
+		}
+	}
 	if rename {
 		if !owned {
 			block("Nur der Eigentümer des Schemas darf es umbenennen.")

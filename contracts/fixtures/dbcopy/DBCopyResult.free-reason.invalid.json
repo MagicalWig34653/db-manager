@@ -1,0 +1,80 @@
+{
+  "action": "database_copy",
+  "outcome": "partial",
+  "reason": "beliebig",
+  "message": "Abgebrochen. Der Teilzustand steht je Phase und Objekt in phases und failures.",
+  "source_state": "intact",
+  "target_state": "partial",
+  "phases": [
+    {
+      "id": "create_database",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "tables",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "data",
+      "status": "failed",
+      "objects_total": 4,
+      "objects_done": 3,
+      "reason": "canceled",
+      "message": "Abgebrochen."
+    },
+    {
+      "id": "foreign_keys",
+      "status": "not_started",
+      "objects_total": 1,
+      "objects_done": 0
+    },
+    {
+      "id": "routines",
+      "status": "not_started",
+      "objects_total": 2,
+      "objects_done": 0
+    },
+    {
+      "id": "views",
+      "status": "not_started",
+      "objects_total": 2,
+      "objects_done": 0
+    },
+    {
+      "id": "triggers",
+      "status": "not_started",
+      "objects_total": 1,
+      "objects_done": 0
+    },
+    {
+      "id": "events",
+      "status": "not_started",
+      "objects_total": 1,
+      "objects_done": 0
+    },
+    {
+      "id": "verify",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    }
+  ],
+  "failures": [],
+  "failures_truncated": false,
+  "verification": {
+    "state": "not_run",
+    "tables_compared": 0,
+    "checksums": false,
+    "mismatches": [],
+    "mismatches_truncated": false
+  },
+  "statements_total": 42,
+  "statements_executed": 13,
+  "atomic": false,
+  "can_resume": true,
+  "next_step": "Neue Vorschau mit resume=true setzt die Kopie in der vorhandenen Zieldatenbank fort."
+}

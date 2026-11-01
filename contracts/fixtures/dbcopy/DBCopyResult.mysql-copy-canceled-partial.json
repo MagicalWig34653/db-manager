@@ -2,7 +2,7 @@
   "action": "database_copy",
   "outcome": "partial",
   "reason": "canceled",
-  "message": "Abgebrochen (Abgebrochen.). Der Teilzustand steht je Phase und Objekt in phases und failures.",
+  "message": "Abgebrochen. Der Teilzustand steht je Phase und Objekt in phases und failures.",
   "source_state": "intact",
   "target_state": "partial",
   "phases": [

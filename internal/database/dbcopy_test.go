@@ -451,3 +451,49 @@ func TestDBCopyContractMatchesCode(t *testing.T) {
 		}
 	}
 }
+
+// Every reason the code can report is part of the contract enumeration (review W-2).
+func TestDBCopyReasonsAreInContract(t *testing.T) {
+	raw, err := os.ReadFile("../../contracts/api-v0.26.0.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Components struct {
+			Schemas map[string]json.RawMessage `json:"schemas"`
+		} `json:"components"`
+	}
+	if err = json.Unmarshal(raw, &spec); err != nil {
+		t.Fatal(err)
+	}
+	enumOf := func(schema, field string) []string {
+		var v struct {
+			Properties map[string]struct {
+				Enum []string `json:"enum"`
+			} `json:"properties"`
+		}
+		if err := json.Unmarshal(spec.Components.Schemas[schema], &v); err != nil {
+			t.Fatal(err)
+		}
+		return v.Properties[field].Enum
+	}
+	for _, c := range [][2]string{{"DBCopyResult", "reason"}, {"DBCopyPhaseResult", "reason"}, {"DBCopyFailure", "reason"}} {
+		have := map[string]bool{}
+		for _, r := range enumOf(c[0], c[1]) {
+			have[r] = true
+		}
+		var want []string
+		for k := range dcReasonTexts {
+			want = append(want, k)
+		}
+		for k := range reasonText {
+			want = append(want, k)
+		}
+		want = append(want, "objects_failed", "copy_incomplete", "verification_unavailable", "source_changed")
+		for _, r := range want {
+			if !have[r] {
+				t.Errorf("%s.%s: reason %q missing in the contract", c[0], c[1], r)
+			}
+		}
+	}
+}

@@ -1,0 +1,113 @@
+{
+  "action": "database_rename",
+  "outcome": "partial",
+  "reason": "source_changed",
+  "message": "Die Kopie ist vollständig angelegt, die Quelle wurde aber nicht gelöscht (Die Quelle hat sich während der Kopie geändert.) und ist unverändert.",
+  "source_state": "intact",
+  "target_state": "complete",
+  "phases": [
+    {
+      "id": "create_database",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "tables",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "data",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "foreign_keys",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "routines",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "views",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "triggers",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "events",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "verify",
+      "status": "done",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "drop_source",
+      "status": "failed",
+      "objects_total": 2,
+      "objects_done": 0,
+      "reason": "source_changed",
+      "message": "Die Quelle hat sich während der Kopie geändert. Die Quelle wurde nicht gelöscht."
+    },
+    {
+      "id": "enable_events",
+      "status": "skipped",
+      "objects_total": 1,
+      "objects_done": 0,
+      "reason": "source_changed",
+      "message": "Die Quelle hat sich während der Kopie geändert."
+    }
+  ],
+  "failures": [
+    {
+      "phase": "drop_source",
+      "kind": "database",
+      "name": "dc_g",
+      "reason": "source_changed",
+      "message": "Die Quelle hat sich während der Kopie geändert."
+    }
+  ],
+  "failures_truncated": false,
+  "verification": {
+    "state": "failed",
+    "tables_compared": 4,
+    "checksums": false,
+    "mismatches": [
+      {
+        "kind": "columns",
+        "name": "dc_g",
+        "reason": "definition_changed"
+      },
+      {
+        "kind": "indexes",
+        "name": "dc_g",
+        "reason": "definition_changed"
+      }
+    ],
+    "mismatches_truncated": false
+  },
+  "statements_total": 47,
+  "statements_executed": 42,
+  "atomic": false,
+  "can_resume": false,
+  "next_step": "Die Kopie ist nutzbar. Zieldatenbank löschen und die Umbenennung neu planen (Quelle ist noch vorhanden) oder die Quelle nach Prüfung von Hand löschen. Kein resume."
+}

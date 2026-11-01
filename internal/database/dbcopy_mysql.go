@@ -623,7 +623,8 @@ func buildMySQLCopy(ctx context.Context, env *opEnv, action string, r core.DBCop
 		}
 	}
 	if rename {
-		warn("Umbenennen kopiert alles, verifiziert Zeilenzahlen und Prüfsummen unter einer Schreibsperre und löscht die Quelle erst danach; getippter Quellname und Plan-Hash sind erforderlich. Rechte am alten Namen bleiben im Server bestehen. Anwendungen, die den alten Namen verwenden, brechen. Ein Rest-Risiko besteht für Objekte, die zwischen der letzten Prüfung und DROP DATABASE neu angelegt werden.")
+		warn("Umbenennen kopiert alles, verifiziert Zeilenzahlen und Prüfsummen unter einer Schreibsperre und löscht die Quelle erst danach; getippter Quellname und Plan-Hash sind erforderlich. Rechte am alten Namen bleiben im Server bestehen. Anwendungen, die den alten Namen verwenden, brechen. Vor dem Löschen werden zusätzlich Namen und Definitionen (Spalten, Indizes, Fremdschlüssel, Routinen, Trigger, Sichten, Ereignisse) der Quelle mit dem Stand zu Beginn der Ausführung verglichen, unter der Sperre und unmittelbar vor DROP DATABASE; bei einer Abweichung bleibt die Quelle bestehen. Ein Zeitfenster bleibt: Änderungen und neue Objekte nach der letzten Prüfung und vor DROP DATABASE (Millisekunden) gehen mit der Datenbank verloren; Sichten, Routinen und Ereignisse sind nicht gesperrt.")
+		warn("Das Warten auf die Schreibsperre (LOCK TABLES) blockiert bis zu 10 Sekunden auch Leser der Quelle; danach wird abgebrochen und die Quelle bleibt bestehen. Ab Beginn des Löschens ist ein Abbruch durch den Aufrufer wirkungslos: das Löschen läuft zu Ende (höchstens 10 Minuten).")
 		if isCurrent {
 			warn("Die Quelle ist die Datenbank der aktuellen Verbindung; sie erfordert eine zusätzliche ausdrückliche Bestätigung.")
 		}

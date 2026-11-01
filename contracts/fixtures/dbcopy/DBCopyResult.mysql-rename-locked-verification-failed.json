@@ -2,7 +2,7 @@
   "action": "database_rename",
   "outcome": "partial",
   "reason": "verification_failed",
-  "message": "Die Kopie wurde angelegt, die Verifikation ist aber fehlgeschlagen oder nicht möglich. Die Quelle wurde nicht gelöscht.",
+  "message": "Unter der Schreibsperre weichen Quelle und Kopie ab (Einzelheiten in verification). Die Quelle wurde nicht gelöscht.",
   "source_state": "intact",
   "target_state": "partial",
   "phases": [
@@ -96,5 +96,5 @@
   "statements_executed": 43,
   "atomic": false,
   "can_resume": true,
-  "next_step": "Abweichungen in verification prüfen; dann Ziel korrigieren oder mit resume=true ergänzen."
+  "next_step": "Zieldatenbank löschen oder mit resume=true ergänzen und nach Ende der Schreibzugriffe auf die Quelle neu planen."
 }

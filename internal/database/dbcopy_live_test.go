@@ -148,6 +148,7 @@ func TestLiveDBCopy(t *testing.T) {
 			if c.Driver == "mysql" {
 				t.Run("copy", func(t *testing.T) { dcMySQLCopy(&dcHarness{t: t, e: e, c: c}, test.name == "maria") })
 				t.Run("rename", func(t *testing.T) { dcMySQLRename(&dcHarness{t: t, e: e, c: c}) })
+				t.Run("guards", func(t *testing.T) { dcMySQLRenameGuards(&dcHarness{t: t, e: e, c: c}) })
 				t.Run("partial", func(t *testing.T) { dcMySQLPartial(&dcHarness{t: t, e: e, c: c}) })
 				t.Run("rights", func(t *testing.T) { dcMySQLRights(&dcHarness{t: t, e: e, c: c}) })
 			} else {
@@ -797,6 +798,20 @@ func dcPostgresSchema(h *dcHarness) {
 		t.Fatalf("typed execute %#v %v", res, err)
 	}
 
+	// The schema public is not renamed (blocker) and copying it warns.
+	pp := h.mustPlan(core.OpDatabaseRename, req("public", "dc_pub"))
+	if pp.Executable || len(pp.Blockers) == 0 {
+		t.Fatalf("public rename %#v", pp)
+	}
+	pc := h.mustPlan(core.OpDatabaseCopy, req("public", "dc_pub"))
+	warned := false
+	for _, w := range pc.Warnings {
+		warned = warned || strings.Contains(w, "public")
+	}
+	if !warned {
+		t.Fatalf("public copy lacks a warning %#v", pc.Warnings)
+	}
+
 	// Rename: one transactional statement.
 	rp := h.mustPlan(core.OpDatabaseRename, req("dc_src", "dc_ren"))
 	if !rp.Confirmation.Destructive || rp.Confirmation.TargetName != "dc_src" || !rp.Atomic || len(rp.Statements) != 1 || !strings.HasPrefix(rp.Statements[0], "ALTER SCHEMA") {
@@ -930,5 +945,135 @@ func dcPostgresDatabase(h *dcHarness) {
 	}
 	for _, n := range []string{"dc_dbsrc", "dc_dbcopy", "dc_dbren"} {
 		h.exec("DROP DATABASE IF EXISTS " + h.q(n) + " WITH (FORCE)")
+	}
+}
+
+// dcMySQLRenameGuards proves that definition changes and late objects keep the source (review W-1)
+// and that a drop that has begun cannot be canceled halfway (review H-1, H-2).
+func dcMySQLRenameGuards(h *dcHarness) {
+	t := h.t
+	reset := func() {
+		for _, n := range []string{"dc_g", "dc_g_to"} {
+			h.exec("DROP DATABASE IF EXISTS " + h.q(n))
+		}
+		dcSeedMySQL(h, "dc_g")
+	}
+	r := h.req("dc_g", "dc_g_to")
+	kept := func(res core.DBCopyResult, reason string) {
+		t.Helper()
+		if res.Outcome != "partial" || res.Reason != reason || res.SourceState != "intact" || res.TargetState != "complete" || res.CanResume ||
+			res.Verification.State != "failed" && reason == "source_changed" || strings.Contains(res.NextStep, "resume=true") || !h.schemaExists("dc_g") || h.count("dc_g", "parent") != "3" {
+			t.Fatalf("source must stay: %#v", res)
+		}
+		if h.phaseStatus(res, "drop_source") != "failed" && h.phaseStatus(res, "drop_source") != "skipped" {
+			t.Fatalf("phases %#v", res.Phases)
+		}
+	}
+	for name, change := range map[string]func(){
+		"index":  func() { h.exec("ALTER TABLE " + h.q("dc_g", "parent") + " ADD INDEX ix_note (note(10))") },
+		"column": func() { h.exec("ALTER TABLE " + h.q("dc_g", "parent") + " MODIFY name VARCHAR(41) NOT NULL") },
+		"procedure": func() {
+			h.exec("DROP PROCEDURE " + h.q("dc_g", "pr_log"))
+			h.exec("CREATE PROCEDURE " + h.q("dc_g", "pr_log") + " (IN m VARCHAR(100)) SELECT 2")
+		},
+		"view": func() {
+			h.exec("ALTER VIEW " + h.q("dc_g", "v_sum") + " AS SELECT name, 0 AS n FROM " + h.q("dc_g", "parent"))
+		},
+		"trigger": func() {
+			h.exec("DROP TRIGGER " + h.q("dc_g", "tr_child_bi"))
+			h.exec("CREATE TRIGGER " + h.q("dc_g", "tr_child_bi") + " BEFORE INSERT ON " + h.q("dc_g", "child") + " FOR EACH ROW SET NEW.qty = NEW.qty + 1")
+		},
+		"event":         func() { h.exec("ALTER EVENT " + h.q("dc_g", "ev_daily") + " ON SCHEDULE EVERY 2 DAY") },
+		"table_options": func() { h.exec("ALTER TABLE " + h.q("dc_g", "audit") + " COMMENT = 'changed'") },
+	} {
+		reset()
+		change := change
+		h.hooks(&dbCopyHooks{beforeLock: change})
+		_, res := h.run(core.OpDatabaseRename, r)
+		h.hooks(nil)
+		if res.Reason != "source_changed" {
+			t.Fatalf("%s: %#v", name, res)
+		}
+		kept(res, "source_changed")
+		dumpDBCopy(t, "result-source-changed-"+name, res)
+	}
+	// A change after the first check, before the lock is taken: caught under the lock.
+	reset()
+	h.hooks(&dbCopyHooks{beforeStep: func(phase, kind, name string) {
+		if phase == "drop_source" && kind == "tables" {
+			h.exec("ALTER TABLE " + h.q("dc_g", "child") + " ADD INDEX ix_q (qty)")
+		}
+	}})
+	_, res := h.run(core.OpDatabaseRename, r)
+	h.hooks(nil)
+	kept(res, "source_changed")
+	// A table created in the window is never dropped with the database.
+	reset()
+	h.hooks(&dbCopyHooks{beforeStep: func(phase, kind, name string) {
+		if phase == "drop_source" && kind == "tables" {
+			h.exec("CREATE TABLE " + h.q("dc_g", "late") + " (id INT)")
+			h.exec("INSERT INTO " + h.q("dc_g", "late") + " VALUES (1)")
+		}
+	}})
+	_, res = h.run(core.OpDatabaseRename, r)
+	h.hooks(nil)
+	if res.Reason != "source_changed" || res.SourceState != "intact" || h.count("dc_g", "late") != "1" {
+		t.Fatalf("late table: %#v", res)
+	}
+	// After the base tables are gone the last check still protects the database and what it holds.
+	reset()
+	h.hooks(&dbCopyHooks{beforeStep: func(phase, kind, name string) {
+		if phase == "drop_source" && kind == "database" {
+			h.exec("CREATE TABLE " + h.q("dc_g", "late2") + " (id INT)")
+		}
+	}})
+	_, res = h.run(core.OpDatabaseRename, r)
+	h.hooks(nil)
+	if res.Outcome != "partial" || res.Reason != "source_changed" || res.SourceState != "partially_removed" || res.TargetState != "complete" || res.CanResume ||
+		!h.schemaExists("dc_g") || h.count("dc_g", "late2") != "0" || strings.Contains(res.NextStep, "resume=true") && !strings.Contains(res.NextStep, "Kein resume") {
+		t.Fatalf("late table before DROP DATABASE: %#v", res)
+	}
+	dumpDBCopy(t, "result-source-partially-removed", res)
+	reset()
+	h.hooks(&dbCopyHooks{beforeStep: func(phase, kind, name string) {
+		if phase == "drop_source" && kind == "database" {
+			h.exec("DROP FUNCTION " + h.q("dc_g", "fn_double"))
+			h.exec("CREATE FUNCTION " + h.q("dc_g", "fn_double") + " (x INT) RETURNS INT DETERMINISTIC RETURN x * 3")
+		}
+	}})
+	_, res = h.run(core.OpDatabaseRename, r)
+	h.hooks(nil)
+	if res.Reason != "source_changed" || res.SourceState != "partially_removed" || !h.schemaExists("dc_g") {
+		t.Fatalf("changed routine before DROP DATABASE: %#v", res)
+	}
+	// Cancel before the drop starts: partial/canceled, source intact, no resume advice.
+	reset()
+	ctx, cancel := context.WithCancel(context.Background())
+	h.hooks(&dbCopyHooks{beforeDrop: cancel})
+	p := h.mustPlan(core.OpDatabaseRename, r)
+	res, err := h.executeWith(ctx, core.OpDatabaseRename, r, p, core.ObjectOpConfirm{Action: core.OpDatabaseRename, TargetName: "dc_g"})
+	h.hooks(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Outcome != "partial" || res.Reason != "canceled" || res.SourceState != "intact" || res.TargetState != "complete" || res.CanResume || strings.Contains(res.NextStep, "resume=true") || !h.schemaExists("dc_g") {
+		t.Fatalf("cancel before the drop: %#v", res)
+	}
+	// Cancel once the drop has begun: it runs to its end.
+	reset()
+	ctx, cancel = context.WithCancel(context.Background())
+	h.hooks(&dbCopyHooks{beforeStep: func(phase, kind, name string) {
+		if phase == "drop_source" && kind == "database" {
+			cancel()
+		}
+	}})
+	p = h.mustPlan(core.OpDatabaseRename, r)
+	res, err = h.executeWith(ctx, core.OpDatabaseRename, r, p, core.ObjectOpConfirm{Action: core.OpDatabaseRename, TargetName: "dc_g"})
+	h.hooks(nil)
+	if err != nil || res.Outcome != "completed" || res.SourceState != "removed" || h.schemaExists("dc_g") || !h.schemaExists("dc_g_to") {
+		t.Fatalf("cancel during the drop: %#v %v", res, err)
+	}
+	for _, n := range []string{"dc_g", "dc_g_to"} {
+		h.exec("DROP DATABASE IF EXISTS " + h.q(n))
 	}
 }

@@ -47,7 +47,7 @@
     "USE `dc_ren_to`",
     "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'",
     "SET SESSION collation_connection = 'utf8mb4_uca1400_ai_ci'",
-    "CREATE DEFINER=`root`@`%` EVENT `ev_daily` ON SCHEDULE EVERY 1 DAY STARTS '2026-11-02 12:21:52' ON COMPLETION NOT PRESERVE ENABLE DO INSERT INTO audit (msg) VALUES ('event')",
+    "CREATE DEFINER=`root`@`%` EVENT `ev_daily` ON SCHEDULE EVERY 1 DAY STARTS '2026-11-02 15:11:11' ON COMPLETION NOT PRESERVE ENABLE DO INSERT INTO audit (msg) VALUES ('event')",
     "ALTER EVENT `dc_ren_to`.`ev_daily` DISABLE",
     "LOCK TABLES `dc_ren`.`audit` WRITE, `dc_ren`.`child` WRITE, `dc_ren`.`odd `` tbl` WRITE, `dc_ren`.`parent` WRITE, `dc_ren_to`.`audit` READ, `dc_ren_to`.`odd `` tbl` READ, `dc_ren_to`.`parent` READ, `dc_ren_to`.`child` READ",
     "DROP TABLE `dc_ren`.`audit`, `dc_ren`.`child`, `dc_ren`.`odd `` tbl`, `dc_ren`.`parent`",
@@ -62,7 +62,8 @@
     "Fremdschlüssel werden nach den Daten angelegt und prüfen sie dabei; die Reihenfolge der Tabellen folgt den Fremdschlüsseln (Eltern zuerst).",
     "Definer von Sichten, Routinen, Triggern und Ereignissen bleiben unverändert; fehlt dafür das Recht, scheitert nur dieses Objekt.",
     "Ereignisse werden deaktiviert angelegt und erst nach dem Löschen der Quelle aktiviert, damit sie nicht doppelt laufen. Zwischen Anlegen und Deaktivieren liegt ein kurzes Zeitfenster.",
-    "Umbenennen kopiert alles, verifiziert Zeilenzahlen und Prüfsummen unter einer Schreibsperre und löscht die Quelle erst danach; getippter Quellname und Plan-Hash sind erforderlich. Rechte am alten Namen bleiben im Server bestehen. Anwendungen, die den alten Namen verwenden, brechen. Ein Rest-Risiko besteht für Objekte, die zwischen der letzten Prüfung und DROP DATABASE neu angelegt werden."
+    "Umbenennen kopiert alles, verifiziert Zeilenzahlen und Prüfsummen unter einer Schreibsperre und löscht die Quelle erst danach; getippter Quellname und Plan-Hash sind erforderlich. Rechte am alten Namen bleiben im Server bestehen. Anwendungen, die den alten Namen verwenden, brechen. Vor dem Löschen werden zusätzlich Namen und Definitionen (Spalten, Indizes, Fremdschlüssel, Routinen, Trigger, Sichten, Ereignisse) der Quelle mit dem Stand zu Beginn der Ausführung verglichen, unter der Sperre und unmittelbar vor DROP DATABASE; bei einer Abweichung bleibt die Quelle bestehen. Ein Zeitfenster bleibt: Änderungen und neue Objekte nach der letzten Prüfung und vor DROP DATABASE (Millisekunden) gehen mit der Datenbank verloren; Sichten, Routinen und Ereignisse sind nicht gesperrt.",
+    "Das Warten auf die Schreibsperre (LOCK TABLES) blockiert bis zu 10 Sekunden auch Leser der Quelle; danach wird abgebrochen und die Quelle bleibt bestehen. Ab Beginn des Löschens ist ein Abbruch durch den Aufrufer wirkungslos: das Löschen läuft zu Ende (höchstens 10 Minuten)."
   ],
   "affected_objects": [
     "database:dc_ren_to",
@@ -244,5 +245,5 @@
     "target_name": "dc_ren",
     "current_database": false
   },
-  "plan_sha256": "8adf076bcffe1d33f6b8d5a29d63e73e3e4b8f7e1a70a0e264ceae39547862c8"
+  "plan_sha256": "9d6da7b2963f9150e16aae8974272d6d2488e415a481bad24fc5913eee19055b"
 }
