@@ -1,0 +1,11 @@
+{
+  "connection": {
+    "driver": "postgres",
+    "database": "placeholder"
+  },
+  "scope": "database",
+  "format": "sql",
+  "objects": [
+    "events"
+  ]
+}

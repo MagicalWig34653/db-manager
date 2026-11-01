@@ -1,0 +1,14 @@
+{
+  "connection": {
+    "driver": "mysql",
+    "database": "placeholder"
+  },
+  "scope": "server",
+  "format": "sql",
+  "databases": [
+    "placeholder"
+  ],
+  "objects": [
+    "routines"
+  ]
+}

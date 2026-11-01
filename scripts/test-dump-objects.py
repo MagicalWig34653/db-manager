@@ -40,7 +40,7 @@ def client(name, container, database, sql_bytes):
         cmd = ['env', 'PGPASSWORD=' + PASSWORD, 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At', '-d', database]
     else:
         binary = 'mysql' if name == 'mysql' else 'mariadb'
-        cmd = [binary, '-h127.0.0.1', '-uroot', '-p' + PASSWORD, '--default-character-set=utf8mb4', '-N', '-B', '--skip-ssl' if name == 'maria' else '--ssl-mode=DISABLED']
+        cmd = [binary, '-h127.0.0.1', '-uroot', '-p' + PASSWORD, '--default-character-set=utf8mb4', '--comments', '-N', '-B', '--skip-ssl' if name == 'maria' else '--ssl-mode=DISABLED']
         if database:
             cmd.append(database)
     return docker(container, *cmd, stdin=sql_bytes).stdout.decode()
@@ -56,6 +56,13 @@ def create_db(name, container, database):
         client(name, container, 'probe', f'DROP DATABASE IF EXISTS {database};CREATE DATABASE {database};'.encode())
     else:
         client(name, container, '', f'DROP DATABASE IF EXISTS {database};CREATE DATABASE {database};'.encode())
+
+
+def check_equal(expected, actual, message):
+    if expected != actual:
+        import difflib
+        diff = '\n'.join(difflib.unified_diff(expected.splitlines(), actual.splitlines(), 'source', 'restored', lineterm='', n=0))
+        raise AssertionError(message + '\n' + diff)
 
 
 def main():
@@ -84,10 +91,10 @@ def main():
             create_db(system, container, 'objsrc')
             assert not catalog(system, container, 'objsrc').strip(), 'recreated database is not empty'
             client(system, container, 'objsrc', dump.read_bytes())
-            assert catalog(system, container, 'objsrc') == src, 'client restore catalog differs for ' + system
+            check_equal(src, catalog(system, container, 'objsrc'), 'client restore catalog differs for ' + system)
             # DROP variant on top of the restored database, then compare once more.
             client(system, container, 'objsrc', (Path(scratch) / (system + '-objects-drop.sql')).read_bytes())
-            assert catalog(system, container, 'objsrc') == src, 'drop variant differs for ' + system
+            check_equal(src, catalog(system, container, 'objsrc'), 'drop variant differs for ' + system)
             dst = src
             print(system + ': client restore catalog equal (' + str(len(src.splitlines())) + ' catalog lines)')
         assert not fx.leftovers(), fx.leftovers()

@@ -1,0 +1,104 @@
+{
+  "available": true,
+  "contract_version": "0.21.0",
+  "drivers": [
+    {
+      "compatibility": [
+        "native",
+        "data-only"
+      ],
+      "data_statements": [
+        "insert",
+        "insert-ignore",
+        "replace"
+      ],
+      "definer": [
+        "omit"
+      ],
+      "driver": "sqlite",
+      "if_not_exists_objects": [
+        "views",
+        "triggers"
+      ],
+      "reason": "Exklusive lokale Transaktion; Viewmaterialisierung ohne Typaffinität. Objekte: Sichten und Trigger aus dem Katalogtext, keine Routinen oder Events.",
+      "state": "limited",
+      "views_as_tables": true
+    },
+    {
+      "compatibility": [
+        "native",
+        "data-only"
+      ],
+      "data_statements": [
+        "insert",
+        "insert-ignore",
+        "replace"
+      ],
+      "definer": [
+        "omit",
+        "preserve"
+      ],
+      "driver": "mysql",
+      "if_not_exists_objects": [
+        "routines",
+        "triggers",
+        "events"
+      ],
+      "objects": [
+        "views",
+        "routines",
+        "triggers",
+        "events"
+      ],
+      "reason": "Tabellen nur InnoDB; Views nur lesender Best-Effort ohne Garantie über zugrunde liegende Engines. Objekte aus SHOW CREATE ohne Snapshotzusage; DEFINER standardmäßig weggelassen, Wiederherstellung von Sichten nur in gleichnamiger Datenbank.",
+      "state": "limited",
+      "views_as_tables": true
+    },
+    {
+      "compatibility": [
+        "native",
+        "data-only"
+      ],
+      "data_statements": [
+        "insert"
+      ],
+      "definer": [
+        "omit"
+      ],
+      "driver": "postgres",
+      "if_not_exists_objects": [
+        "routines"
+      ],
+      "objects": [
+        "views",
+        "routines",
+        "triggers"
+      ],
+      "reason": "Viewmaterialisierung nur feste Typteilmenge; externe Viewquellen nur Best-Effort. Objekte (Sichten, Funktionen, Prozeduren, Trigger) aus dem Katalog im Snapshot; keine Eigentümer, Rechte, Sequenzen, Typen, Regeln, Aggregate oder Events.",
+      "state": "limited",
+      "views_as_tables": true
+    }
+  ],
+  "formats": [
+    "sql",
+    "csv",
+    "excel-csv",
+    "json",
+    "xml",
+    "latex",
+    "latex-longtable",
+    "mediawiki",
+    "yaml",
+    "php-array",
+    "texy",
+    "codegen"
+  ],
+  "max_bytes": 1073741824,
+  "max_object_bytes": 4194304,
+  "max_objects": 5000,
+  "max_request_bytes": 1048576,
+  "max_rows": 10000000,
+  "max_tables": 100,
+  "max_timeout_ms": 300000,
+  "objects_contract_version": "0.25.0"
+}

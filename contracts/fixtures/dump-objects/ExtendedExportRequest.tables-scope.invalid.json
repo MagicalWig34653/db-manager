@@ -1,0 +1,15 @@
+{
+  "connection": {
+    "driver": "mysql",
+    "database": "placeholder"
+  },
+  "scope": "tables",
+  "tables": [
+    {
+      "name": "placeholder"
+    }
+  ],
+  "objects": [
+    "views"
+  ]
+}

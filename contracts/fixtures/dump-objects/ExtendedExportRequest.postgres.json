@@ -1,0 +1,14 @@
+{
+  "connection": {
+    "driver": "postgres",
+    "database": "placeholder"
+  },
+  "scope": "database",
+  "format": "sql",
+  "objects": [
+    "views",
+    "routines",
+    "triggers"
+  ],
+  "drop": true
+}

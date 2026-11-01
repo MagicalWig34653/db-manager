@@ -1,0 +1,12 @@
+{
+  "connection": {
+    "driver": "mysql",
+    "database": "placeholder"
+  },
+  "scope": "database",
+  "format": "sql",
+  "objects": [
+    "views",
+    "views"
+  ]
+}
