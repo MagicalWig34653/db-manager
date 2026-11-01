@@ -1,0 +1,89 @@
+{
+  "action": "database_rename",
+  "outcome": "completed",
+  "message": "Die Datenbank wurde umbenannt: Kopie verifiziert (Zeilenzahlen und Prüfsummen unter Schreibsperre), Quelle gelöscht.",
+  "source_state": "removed",
+  "target_state": "renamed",
+  "phases": [
+    {
+      "id": "create_database",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "tables",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "data",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "foreign_keys",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "routines",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "views",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "triggers",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "events",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "verify",
+      "status": "done",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "drop_source",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "enable_events",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    }
+  ],
+  "failures": [],
+  "failures_truncated": false,
+  "verification": {
+    "state": "passed",
+    "tables_compared": 4,
+    "checksums": true,
+    "mismatches": [],
+    "mismatches_truncated": false
+  },
+  "statements_total": 47,
+  "statements_executed": 47,
+  "atomic": false,
+  "can_resume": false,
+  "next_step": ""
+}

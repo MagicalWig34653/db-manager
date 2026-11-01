@@ -29,12 +29,12 @@ type pgRel struct {
 }
 
 type pgSeq struct {
-	oid                                  int64
-	name, typ                            string
-	start, inc, min, max, cache          int64
-	cycle                                bool
-	ownerTable, ownerCol                 string
-	identity                             bool
+	oid                         int64
+	name, typ                   string
+	start, inc, min, max, cache int64
+	cycle                       bool
+	ownerTable, ownerCol        string
+	identity                    bool
 }
 
 type pgDef struct{ name, table, text string }
@@ -92,10 +92,17 @@ func buildPostgresDatabaseCopy(ctx context.Context, env *opEnv, action string, r
 	q := &dcQuoter{driver: "postgres"}
 	st := &dcState{action: action, scope: "database", driver: "postgres", source: src, target: dst, withData: true, rename: rename,
 		currentDB: false, oneTx: false, expect: map[string][]string{}, srcObjects: map[string][]string{}}
+	if rename {
+		st.destructive, st.typed = true, src
+	}
 	st.view = core.DBCopyPlan{Action: action, Driver: "postgres", Scope: "database", Source: src, Target: dst, Content: "structure_and_data",
 		AffectedObjects: []string{"database:" + dst}, Warnings: []string{}, Blockers: []string{}}
-	block := func(format string, args ...any) { st.view.Blockers = append(st.view.Blockers, fmt.Sprintf(format, args...)) }
-	warn := func(format string, args ...any) { st.view.Warnings = append(st.view.Warnings, fmt.Sprintf(format, args...)) }
+	block := func(format string, args ...any) {
+		st.view.Blockers = append(st.view.Blockers, fmt.Sprintf(format, args...))
+	}
+	warn := func(format string, args ...any) {
+		st.view.Warnings = append(st.view.Warnings, fmt.Sprintf(format, args...))
+	}
 	var statement string
 	if rename {
 		st.phases = []dcPhase{{"rename_database", "Datenbank umbenennen", false}}
@@ -197,6 +204,9 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 	q := &dcQuoter{driver: "postgres"}
 	st := &dcState{action: action, scope: "schema", driver: "postgres", source: src, target: dst, withData: true, rename: rename,
 		expect: map[string][]string{}, srcObjects: map[string][]string{}}
+	if rename {
+		st.destructive, st.typed = true, src
+	}
 	content := "structure_and_data"
 	withData := true
 	if !rename && r.Content != nil && *r.Content == "structure" {
@@ -205,8 +215,12 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 	st.withData = withData
 	st.view = core.DBCopyPlan{Action: action, Driver: "postgres", Scope: "schema", Source: src, Target: dst, Content: content,
 		AffectedObjects: []string{"schema:" + dst}, Warnings: []string{}, Blockers: []string{}}
-	block := func(format string, args ...any) { st.view.Blockers = append(st.view.Blockers, fmt.Sprintf(format, args...)) }
-	warn := func(format string, args ...any) { st.view.Warnings = append(st.view.Warnings, fmt.Sprintf(format, args...)) }
+	block := func(format string, args ...any) {
+		st.view.Blockers = append(st.view.Blockers, fmt.Sprintf(format, args...))
+	}
+	warn := func(format string, args ...any) {
+		st.view.Warnings = append(st.view.Warnings, fmt.Sprintf(format, args...))
+	}
 	if !create {
 		block("Der Datenbankbenutzer hat kein CREATE-Recht auf der Datenbank.")
 	}
@@ -230,6 +244,7 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 		if q.err != nil {
 			return nil, invalidCopy("Ein Schemaname ist nicht verwendbar.")
 		}
+		st.oneTx = true
 		return st, nil
 	}
 	// Search path of the source for definition text without qualification noise.
@@ -370,8 +385,13 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 			}
 		}
 		st.steps = append(st.steps, dcStep{phase: "tables", kind: "table", name: t.name, stmts: stmts, rows: t.rows})
-		rows, bytes := t.rows, t.bytes
-		st.view.Objects = append(st.view.Objects, core.DBCopyObject{Kind: "table", Name: t.name, Action: "create", RowsEstimate: &rows, BytesEstimate: &bytes})
+		var rowsEst *int64
+		if t.rows >= 0 { // reltuples is -1 until the table was analyzed: unknown, not a number
+			v := t.rows
+			rowsEst = &v
+		}
+		bytes := t.bytes
+		st.view.Objects = append(st.view.Objects, core.DBCopyObject{Kind: "table", Name: t.name, Action: "create", RowsEstimate: rowsEst, BytesEstimate: &bytes})
 		estRows += max64(t.rows, 0)
 		estBytes += t.bytes
 		st.tables = append(st.tables, t.name)

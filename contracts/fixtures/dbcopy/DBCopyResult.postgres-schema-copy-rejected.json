@@ -1,0 +1,88 @@
+{
+  "action": "database_copy",
+  "outcome": "rejected",
+  "reason": "database_error",
+  "message": "Der Server hat die Anweisung abgelehnt. Die Transaktion wurde zurückgerollt. Es wurde nichts geändert.",
+  "source_state": "intact",
+  "target_state": "absent",
+  "phases": [
+    {
+      "id": "create_schema",
+      "status": "failed",
+      "objects_total": 1,
+      "objects_done": 0,
+      "reason": "database_error",
+      "message": "Der Server hat die Anweisung abgelehnt."
+    },
+    {
+      "id": "sequences",
+      "status": "not_started",
+      "objects_total": 2,
+      "objects_done": 0
+    },
+    {
+      "id": "tables",
+      "status": "not_started",
+      "objects_total": 4,
+      "objects_done": 0
+    },
+    {
+      "id": "functions",
+      "status": "not_started",
+      "objects_total": 2,
+      "objects_done": 0
+    },
+    {
+      "id": "data",
+      "status": "not_started",
+      "objects_total": 7,
+      "objects_done": 0
+    },
+    {
+      "id": "foreign_keys",
+      "status": "not_started",
+      "objects_total": 1,
+      "objects_done": 0
+    },
+    {
+      "id": "views",
+      "status": "not_started",
+      "objects_total": 2,
+      "objects_done": 0
+    },
+    {
+      "id": "triggers",
+      "status": "not_started",
+      "objects_total": 1,
+      "objects_done": 0
+    },
+    {
+      "id": "verify",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    }
+  ],
+  "failures": [
+    {
+      "phase": "create_schema",
+      "kind": "schema",
+      "name": "dc_race",
+      "reason": "database_error",
+      "message": "Der Server hat die Anweisung abgelehnt."
+    }
+  ],
+  "failures_truncated": false,
+  "verification": {
+    "state": "not_run",
+    "tables_compared": 0,
+    "checksums": false,
+    "mismatches": [],
+    "mismatches_truncated": false
+  },
+  "statements_total": 25,
+  "statements_executed": 0,
+  "atomic": true,
+  "can_resume": false,
+  "next_step": "Ursache beheben und eine neue Vorschau laden."
+}

@@ -81,6 +81,7 @@ var featureList = []Feature{
 	func(mux *http.ServeMux, a *API) { a.registerExtendedExport(mux) },
 	func(mux *http.ServeMux, a *API) { a.registerPartitions(mux) },
 	func(mux *http.ServeMux, a *API) { a.registerConfigStore(mux) },
+	func(mux *http.ServeMux, a *API) { a.registerDBCopy(mux) },
 }
 
 func (a *API) registerFeatures(mux *http.ServeMux) {

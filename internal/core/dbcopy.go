@@ -153,11 +153,11 @@ type DBCopyMismatch struct {
 // DBCopyVerification is the read-back check. State is passed, failed,
 // unavailable or not_run.
 type DBCopyVerification struct {
-	State              string           `json:"state"`
-	TablesCompared     int              `json:"tables_compared"`
-	Checksums          bool             `json:"checksums"`
-	Mismatches         []DBCopyMismatch `json:"mismatches"`
-	MismatchesTruncated bool            `json:"mismatches_truncated"`
+	State               string           `json:"state"`
+	TablesCompared      int              `json:"tables_compared"`
+	Checksums           bool             `json:"checksums"`
+	Mismatches          []DBCopyMismatch `json:"mismatches"`
+	MismatchesTruncated bool             `json:"mismatches_truncated"`
 }
 
 // DBCopyResult is the answer of an execute request. Outcome is completed,
@@ -166,21 +166,21 @@ type DBCopyVerification struct {
 // SourceState is intact, partially_removed, removed or unknown; TargetState is
 // absent, partial, complete, renamed or unknown.
 type DBCopyResult struct {
-	Action             string             `json:"action"`
-	Outcome            string             `json:"outcome"`
-	Reason             string             `json:"reason,omitempty"`
-	Message            string             `json:"message"`
-	SourceState        string             `json:"source_state"`
-	TargetState        string             `json:"target_state"`
+	Action             string              `json:"action"`
+	Outcome            string              `json:"outcome"`
+	Reason             string              `json:"reason,omitempty"`
+	Message            string              `json:"message"`
+	SourceState        string              `json:"source_state"`
+	TargetState        string              `json:"target_state"`
 	Phases             []DBCopyPhaseResult `json:"phases"`
-	Failures           []DBCopyFailure    `json:"failures"`
-	FailuresTruncated  bool               `json:"failures_truncated"`
-	Verification       DBCopyVerification `json:"verification"`
-	StatementsTotal    int                `json:"statements_total"`
-	StatementsExecuted int                `json:"statements_executed"`
-	Atomic             bool               `json:"atomic"`
-	CanResume          bool               `json:"can_resume"`
-	NextStep           string             `json:"next_step"`
+	Failures           []DBCopyFailure     `json:"failures"`
+	FailuresTruncated  bool                `json:"failures_truncated"`
+	Verification       DBCopyVerification  `json:"verification"`
+	StatementsTotal    int                 `json:"statements_total"`
+	StatementsExecuted int                 `json:"statements_executed"`
+	Atomic             bool                `json:"atomic"`
+	CanResume          bool                `json:"can_resume"`
+	NextStep           string              `json:"next_step"`
 }
 
 // DBCopyProgress is reported while an execute request runs.

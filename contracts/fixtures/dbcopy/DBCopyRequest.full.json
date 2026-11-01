@@ -1,0 +1,21 @@
+{
+  "connection": {
+    "driver": "mysql",
+    "host": "db.example.test",
+    "port": 3306,
+    "username": "admin",
+    "tls_mode": "verify-full"
+  },
+  "source": "shop",
+  "new_name": "shop_copy",
+  "scope": "database",
+  "content": "structure",
+  "include": {
+    "views": true,
+    "routines": true,
+    "triggers": false,
+    "events": false
+  },
+  "resume": false,
+  "timeout_ms": 60000
+}

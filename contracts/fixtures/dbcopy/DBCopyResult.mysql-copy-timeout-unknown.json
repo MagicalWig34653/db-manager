@@ -1,0 +1,88 @@
+{
+  "action": "database_copy",
+  "outcome": "outcome_unknown",
+  "reason": "timeout",
+  "message": "Das Ergebnis ist unbekannt: eine Anweisung war bei Abbruch (Das Zeitlimit wurde erreicht.) in Arbeit. Zustand prüfen; nicht automatisch wiederholen.",
+  "source_state": "intact",
+  "target_state": "unknown",
+  "phases": [
+    {
+      "id": "create_database",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "tables",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "data",
+      "status": "unknown",
+      "objects_total": 1,
+      "objects_done": 0,
+      "reason": "timeout",
+      "message": "Das Zeitlimit wurde erreicht."
+    },
+    {
+      "id": "foreign_keys",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "routines",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "views",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "triggers",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "events",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "verify",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    }
+  ],
+  "failures": [
+    {
+      "phase": "data",
+      "kind": "table",
+      "name": "t",
+      "reason": "timeout",
+      "message": "Das Zeitlimit wurde erreicht."
+    }
+  ],
+  "failures_truncated": false,
+  "verification": {
+    "state": "not_run",
+    "tables_compared": 0,
+    "checksums": false,
+    "mismatches": [],
+    "mismatches_truncated": false
+  },
+  "statements_total": 4,
+  "statements_executed": 3,
+  "atomic": false,
+  "can_resume": true,
+  "next_step": "Quelle und Ziel im Katalog prüfen. Danach mit neuer Vorschau und resume=true fortsetzen oder die Zieldatenbank von Hand entfernen."
+}

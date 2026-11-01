@@ -1,0 +1,35 @@
+{
+  "action": "database_rename",
+  "outcome": "completed",
+  "message": "Die Datenbank wurde umbenannt (ALTER DATABASE RENAME) und ist im Katalog unter dem neuen Namen vorhanden.",
+  "source_state": "removed",
+  "target_state": "renamed",
+  "phases": [
+    {
+      "id": "rename_database",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "verify",
+      "status": "done",
+      "objects_total": 0,
+      "objects_done": 0
+    }
+  ],
+  "failures": [],
+  "failures_truncated": false,
+  "verification": {
+    "state": "passed",
+    "tables_compared": 0,
+    "checksums": false,
+    "mismatches": [],
+    "mismatches_truncated": false
+  },
+  "statements_total": 1,
+  "statements_executed": 1,
+  "atomic": false,
+  "can_resume": false,
+  "next_step": ""
+}

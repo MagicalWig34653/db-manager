@@ -1,0 +1,4 @@
+{
+  "action": "database_copy",
+  "force": true
+}

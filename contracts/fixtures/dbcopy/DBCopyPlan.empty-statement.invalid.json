@@ -1,0 +1,186 @@
+{
+  "action": "database_copy",
+  "driver": "mysql",
+  "scope": "database",
+  "source": "dc_src",
+  "target": "dc_dst",
+  "content": "structure_and_data",
+  "resume": false,
+  "statements": [
+    ""
+  ],
+  "warnings": [
+    "Rechte (Benutzer-, Datenbank-, Tabellen- und Spaltenrechte) werden nicht kopiert; sie müssen für die neue Datenbank bei Bedarf neu vergeben werden.",
+    "Die Kopie ist nicht atomar: MySQL und MariaDB führen DDL mit implizitem Commit aus. Bei einem Fehler bleibt ein Teilzustand, der je Phase und Objekt gemeldet wird.",
+    "Daten werden je Tabelle mit einer Anweisung (INSERT ... SELECT) kopiert, nicht aus einem gemeinsamen Snapshot. Die Anweisung kann Zeilen der Quelle sperren; gleichzeitige Schreibzugriffe warten oder machen die Verifikation hinfällig.",
+    "Fremdschlüssel werden nach den Daten angelegt und prüfen sie dabei; die Reihenfolge der Tabellen folgt den Fremdschlüsseln (Eltern zuerst).",
+    "Definer von Sichten, Routinen, Triggern und Ereignissen bleiben unverändert; fehlt dafür das Recht, scheitert nur dieses Objekt.",
+    "Ereignisse der Kopie werden deaktiviert angelegt und müssen bei Bedarf selbst aktiviert werden. Zwischen Anlegen und Deaktivieren liegt ein kurzes Zeitfenster."
+  ],
+  "affected_objects": [
+    "database:dc_dst"
+  ],
+  "phases": [
+    {
+      "id": "create_database",
+      "label": "Zieldatenbank anlegen",
+      "objects": 1,
+      "statements": 1,
+      "destructive": false
+    },
+    {
+      "id": "tables",
+      "label": "Tabellen anlegen",
+      "objects": 4,
+      "statements": 4,
+      "destructive": false
+    },
+    {
+      "id": "data",
+      "label": "Daten kopieren und Zähler setzen",
+      "objects": 4,
+      "statements": 11,
+      "destructive": false
+    },
+    {
+      "id": "foreign_keys",
+      "label": "Fremdschlüssel anlegen",
+      "objects": 1,
+      "statements": 1,
+      "destructive": false
+    },
+    {
+      "id": "routines",
+      "label": "Routinen anlegen",
+      "objects": 2,
+      "statements": 8,
+      "destructive": false
+    },
+    {
+      "id": "views",
+      "label": "Sichten anlegen",
+      "objects": 2,
+      "statements": 8,
+      "destructive": false
+    },
+    {
+      "id": "triggers",
+      "label": "Trigger anlegen",
+      "objects": 1,
+      "statements": 4,
+      "destructive": false
+    },
+    {
+      "id": "events",
+      "label": "Ereignisse deaktiviert anlegen",
+      "objects": 1,
+      "statements": 5,
+      "destructive": false
+    },
+    {
+      "id": "verify",
+      "label": "Kopie verifizieren",
+      "objects": 0,
+      "statements": 0,
+      "destructive": false
+    }
+  ],
+  "objects": [
+    {
+      "kind": "table",
+      "name": "audit",
+      "action": "create",
+      "rows_estimate": 0,
+      "bytes_estimate": 16384
+    },
+    {
+      "kind": "table",
+      "name": "odd ` tbl",
+      "action": "create",
+      "rows_estimate": 1,
+      "bytes_estimate": 16384
+    },
+    {
+      "kind": "table",
+      "name": "parent",
+      "action": "create",
+      "rows_estimate": 3,
+      "bytes_estimate": 32768
+    },
+    {
+      "kind": "table",
+      "name": "child",
+      "action": "create",
+      "rows_estimate": 4,
+      "bytes_estimate": 32768
+    },
+    {
+      "kind": "function",
+      "name": "fn_double",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "procedure",
+      "name": "pr_log",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "view",
+      "name": "v1_dep",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "view",
+      "name": "v_sum",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "trigger",
+      "name": "tr_child_bi",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "event",
+      "name": "ev_daily",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    }
+  ],
+  "objects_truncated": false,
+  "estimate": {
+    "tables": 4,
+    "views": 2,
+    "routines": 2,
+    "triggers": 1,
+    "events": 1,
+    "rows": 8,
+    "data_bytes": 65536,
+    "index_bytes": 32768,
+    "exact": false,
+    "timeout_ms": 600000,
+    "time_risk": "low"
+  },
+  "dependencies": [],
+  "dependencies_truncated": false,
+  "blockers": [],
+  "executable": true,
+  "atomic": false,
+  "confirmation": {
+    "action": "database_copy",
+    "destructive": false,
+    "target_name": "",
+    "current_database": false
+  },
+  "plan_sha256": "b4cad75aaeb331650410a0c2ccc7a0fafaf814e9dbf45d17971cc7eefef5d090"
+}

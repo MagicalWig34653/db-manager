@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "unsupported_action",
+    "message": "SQLite: eine Datei ist eine Datenbank. Datenbanken sind verwaltete Kennungen der Verbindung und werden nicht über SQL kopiert oder umbenannt."
+  }
+}

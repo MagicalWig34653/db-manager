@@ -1,0 +1,248 @@
+{
+  "action": "database_rename",
+  "driver": "mysql",
+  "scope": "database",
+  "source": "dc_ren",
+  "target": "dc_ren_to",
+  "content": "structure_and_data",
+  "resume": false,
+  "statements": [
+    "CREATE DATABASE `dc_ren_to` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+    "CREATE TABLE `dc_ren_to`.`audit` LIKE `dc_ren`.`audit`",
+    "CREATE TABLE `dc_ren_to`.`odd `` tbl` LIKE `dc_ren`.`odd `` tbl`",
+    "CREATE TABLE `dc_ren_to`.`parent` LIKE `dc_ren`.`parent`",
+    "CREATE TABLE `dc_ren_to`.`child` LIKE `dc_ren`.`child`",
+    "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION'",
+    "INSERT INTO `dc_ren_to`.`audit` (`id`, `msg`) SELECT `id`, `msg` FROM `dc_ren`.`audit`",
+    "ALTER TABLE `dc_ren_to`.`audit` AUTO_INCREMENT = {source_auto_increment}",
+    "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION'",
+    "INSERT INTO `dc_ren_to`.`odd `` tbl` (`v`) SELECT `v` FROM `dc_ren`.`odd `` tbl`",
+    "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION'",
+    "INSERT INTO `dc_ren_to`.`parent` (`id`, `name`, `note`, `raw`) SELECT `id`, `name`, `note`, `raw` FROM `dc_ren`.`parent`",
+    "ALTER TABLE `dc_ren_to`.`parent` AUTO_INCREMENT = {source_auto_increment}",
+    "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION'",
+    "INSERT INTO `dc_ren_to`.`child` (`id`, `pid`, `qty`) SELECT `id`, `pid`, `qty` FROM `dc_ren`.`child`",
+    "ALTER TABLE `dc_ren_to`.`child` AUTO_INCREMENT = {source_auto_increment}",
+    "ALTER TABLE `dc_ren_to`.`child` ADD CONSTRAINT `fk_child_parent` FOREIGN KEY (`pid`) REFERENCES `dc_ren_to`.`parent` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT",
+    "USE `dc_ren_to`",
+    "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'",
+    "SET SESSION collation_connection = 'utf8mb4_uca1400_ai_ci'",
+    "CREATE DEFINER=`root`@`%` FUNCTION `fn_double`(x INT) RETURNS int(11)\n    DETERMINISTIC\nRETURN x * 2",
+    "USE `dc_ren_to`",
+    "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'",
+    "SET SESSION collation_connection = 'utf8mb4_uca1400_ai_ci'",
+    "CREATE DEFINER=`root`@`%` PROCEDURE `pr_log`(IN m VARCHAR(100))\nINSERT INTO audit (msg) VALUES (m)",
+    "USE `dc_ren_to`",
+    "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'",
+    "SET SESSION collation_connection = 'utf8mb4_uca1400_ai_ci'",
+    "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`%` SQL SECURITY DEFINER VIEW `dc_ren_to`.`v1_dep` AS select `v_sum`.`name` AS `name` from `dc_ren_to`.`v_sum`",
+    "USE `dc_ren_to`",
+    "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'",
+    "SET SESSION collation_connection = 'utf8mb4_uca1400_ai_ci'",
+    "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`%` SQL SECURITY DEFINER VIEW `dc_ren_to`.`v_sum` AS select `p`.`name` AS `name`,count(`c`.`id`) AS `n` from (`dc_ren_to`.`parent` `p` left join `dc_ren_to`.`child` `c` on(`c`.`pid` = `p`.`id`)) group by `p`.`name`",
+    "USE `dc_ren_to`",
+    "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'",
+    "SET SESSION collation_connection = 'utf8mb4_uca1400_ai_ci'",
+    "CREATE DEFINER=`root`@`%` TRIGGER `dc_ren_to`.tr_child_bi BEFORE INSERT ON `dc_ren_to`.child FOR EACH ROW SET NEW.qty = NEW.qty + 100",
+    "USE `dc_ren_to`",
+    "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'",
+    "SET SESSION collation_connection = 'utf8mb4_uca1400_ai_ci'",
+    "CREATE DEFINER=`root`@`%` EVENT `ev_daily` ON SCHEDULE EVERY 1 DAY STARTS '2026-11-02 12:21:52' ON COMPLETION NOT PRESERVE ENABLE DO INSERT INTO audit (msg) VALUES ('event')",
+    "ALTER EVENT `dc_ren_to`.`ev_daily` DISABLE",
+    "LOCK TABLES `dc_ren`.`audit` WRITE, `dc_ren`.`child` WRITE, `dc_ren`.`odd `` tbl` WRITE, `dc_ren`.`parent` WRITE, `dc_ren_to`.`audit` READ, `dc_ren_to`.`odd `` tbl` READ, `dc_ren_to`.`parent` READ, `dc_ren_to`.`child` READ",
+    "DROP TABLE `dc_ren`.`audit`, `dc_ren`.`child`, `dc_ren`.`odd `` tbl`, `dc_ren`.`parent`",
+    "UNLOCK TABLES",
+    "DROP DATABASE `dc_ren`",
+    "ALTER EVENT `dc_ren_to`.`ev_daily` ENABLE"
+  ],
+  "warnings": [
+    "Rechte (Benutzer-, Datenbank-, Tabellen- und Spaltenrechte) werden nicht kopiert; sie müssen für die neue Datenbank bei Bedarf neu vergeben werden.",
+    "Die Kopie ist nicht atomar: MySQL und MariaDB führen DDL mit implizitem Commit aus. Bei einem Fehler bleibt ein Teilzustand, der je Phase und Objekt gemeldet wird.",
+    "Daten werden je Tabelle mit einer Anweisung (INSERT ... SELECT) kopiert, nicht aus einem gemeinsamen Snapshot. Die Anweisung kann Zeilen der Quelle sperren; gleichzeitige Schreibzugriffe warten oder machen die Verifikation hinfällig.",
+    "Fremdschlüssel werden nach den Daten angelegt und prüfen sie dabei; die Reihenfolge der Tabellen folgt den Fremdschlüsseln (Eltern zuerst).",
+    "Definer von Sichten, Routinen, Triggern und Ereignissen bleiben unverändert; fehlt dafür das Recht, scheitert nur dieses Objekt.",
+    "Ereignisse werden deaktiviert angelegt und erst nach dem Löschen der Quelle aktiviert, damit sie nicht doppelt laufen. Zwischen Anlegen und Deaktivieren liegt ein kurzes Zeitfenster.",
+    "Umbenennen kopiert alles, verifiziert Zeilenzahlen und Prüfsummen unter einer Schreibsperre und löscht die Quelle erst danach; getippter Quellname und Plan-Hash sind erforderlich. Rechte am alten Namen bleiben im Server bestehen. Anwendungen, die den alten Namen verwenden, brechen. Ein Rest-Risiko besteht für Objekte, die zwischen der letzten Prüfung und DROP DATABASE neu angelegt werden."
+  ],
+  "affected_objects": [
+    "database:dc_ren_to",
+    "database:dc_ren"
+  ],
+  "phases": [
+    {
+      "id": "create_database",
+      "label": "Zieldatenbank anlegen",
+      "objects": 1,
+      "statements": 1,
+      "destructive": false
+    },
+    {
+      "id": "tables",
+      "label": "Tabellen anlegen",
+      "objects": 4,
+      "statements": 4,
+      "destructive": false
+    },
+    {
+      "id": "data",
+      "label": "Daten kopieren und Zähler setzen",
+      "objects": 4,
+      "statements": 11,
+      "destructive": false
+    },
+    {
+      "id": "foreign_keys",
+      "label": "Fremdschlüssel anlegen",
+      "objects": 1,
+      "statements": 1,
+      "destructive": false
+    },
+    {
+      "id": "routines",
+      "label": "Routinen anlegen",
+      "objects": 2,
+      "statements": 8,
+      "destructive": false
+    },
+    {
+      "id": "views",
+      "label": "Sichten anlegen",
+      "objects": 2,
+      "statements": 8,
+      "destructive": false
+    },
+    {
+      "id": "triggers",
+      "label": "Trigger anlegen",
+      "objects": 1,
+      "statements": 4,
+      "destructive": false
+    },
+    {
+      "id": "events",
+      "label": "Ereignisse deaktiviert anlegen",
+      "objects": 1,
+      "statements": 5,
+      "destructive": false
+    },
+    {
+      "id": "verify",
+      "label": "Kopie verifizieren",
+      "objects": 0,
+      "statements": 0,
+      "destructive": false
+    },
+    {
+      "id": "drop_source",
+      "label": "Quelle löschen (Sperre, Prüfsummen, DROP)",
+      "objects": 2,
+      "statements": 4,
+      "destructive": true
+    },
+    {
+      "id": "enable_events",
+      "label": "Ereignisse aktivieren",
+      "objects": 1,
+      "statements": 1,
+      "destructive": false
+    }
+  ],
+  "objects": [
+    {
+      "kind": "table",
+      "name": "audit",
+      "action": "create",
+      "rows_estimate": 0,
+      "bytes_estimate": 16384
+    },
+    {
+      "kind": "table",
+      "name": "odd ` tbl",
+      "action": "create",
+      "rows_estimate": 1,
+      "bytes_estimate": 16384
+    },
+    {
+      "kind": "table",
+      "name": "parent",
+      "action": "create",
+      "rows_estimate": 3,
+      "bytes_estimate": 32768
+    },
+    {
+      "kind": "table",
+      "name": "child",
+      "action": "create",
+      "rows_estimate": 4,
+      "bytes_estimate": 32768
+    },
+    {
+      "kind": "function",
+      "name": "fn_double",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "procedure",
+      "name": "pr_log",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "view",
+      "name": "v1_dep",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "view",
+      "name": "v_sum",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "trigger",
+      "name": "tr_child_bi",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "event",
+      "name": "ev_daily",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    }
+  ],
+  "objects_truncated": false,
+  "estimate": {
+    "tables": 4,
+    "views": 2,
+    "routines": 2,
+    "triggers": 1,
+    "events": 1,
+    "rows": 8,
+    "data_bytes": 65536,
+    "index_bytes": 32768,
+    "exact": false,
+    "timeout_ms": 600000,
+    "time_risk": "low"
+  },
+  "dependencies": [],
+  "dependencies_truncated": false,
+  "blockers": [],
+  "executable": true,
+  "atomic": false,
+  "confirmation": {
+    "action": "database_rename",
+    "destructive": true,
+    "target_name": "dc_ren",
+    "current_database": false
+  },
+  "plan_sha256": "8adf076bcffe1d33f6b8d5a29d63e73e3e4b8f7e1a70a0e264ceae39547862c8"
+}

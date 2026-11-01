@@ -1,0 +1,12 @@
+{
+  "connection": {
+    "driver": "mysql",
+    "host": "db.example.test",
+    "port": 3306,
+    "username": "admin",
+    "tls_mode": "verify-full"
+  },
+  "source": "a",
+  "new_name": "b",
+  "content": "data"
+}

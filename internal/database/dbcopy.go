@@ -391,6 +391,11 @@ func (e *Engine) DatabaseCopyExecute(ctx context.Context, action string, r core.
 		result.NextStep = "Blockade beheben und eine neue Vorschau laden."
 		return result, nil
 	}
+	keys := dcBusyKeys(env.c, st)
+	if !e.copying.acquire(keys...) {
+		return empty, public("database_busy", "Für eine der beteiligten Datenbanken läuft bereits ein Kopier- oder Umbenennungsvorgang. Nach dessen Ende neu planen.")
+	}
+	defer e.copying.release(keys...)
 	// Single use: consumed before the first write, also when the outcome stays unknown.
 	if !e.plans.consume("dbcopy:" + st.view.PlanSHA256) {
 		return empty, public("plan_mismatch", "Der Plan ist verbraucht (ein Ausführungsversuch hat begonnen; auch ein fehlgeschlagener verbraucht ihn). Neue Vorschau erforderlich.")
@@ -437,6 +442,13 @@ type dcRun struct {
 	res      core.DBCopyResult
 	executed int
 	wrote    bool
+
+	halt       string // haltNone, haltFailed, haltUnknown or haltCanceled
+	haltReason string
+	skipRest   bool // the drop phase was skipped; later phases are skipped too
+	skipReason string
+	verified   bool
+	restore    []dcRestore
 }
 
 func (d *dcRun) phase(id string) *core.DBCopyPhaseResult {
@@ -465,12 +477,12 @@ func (d *dcRun) fail(phase string, step dcStep, reason string) {
 }
 
 var dcReasonTexts = map[string]string{
-	"canceled":           "Abgebrochen.",
-	"timeout":            "Das Zeitlimit wurde erreicht.",
-	"connection_error":   "Die Verbindung wurde unterbrochen; der Zustand dieses Objekts ist unbekannt.",
+	"canceled":            "Abgebrochen.",
+	"timeout":             "Das Zeitlimit wurde erreicht.",
+	"connection_error":    "Die Verbindung wurde unterbrochen; der Zustand dieses Objekts ist unbekannt.",
 	"verification_failed": "Die Verifikation der Kopie ist fehlgeschlagen.",
-	"source_changed":     "Die Quelle hat sich während der Kopie geändert.",
-	"blocked":            "Der Plan ist blockiert.",
+	"source_changed":      "Die Quelle hat sich während der Kopie geändert.",
+	"blocked":             "Der Plan ist blockiert.",
 }
 
 func dcReasonText(reason string) string {
@@ -497,4 +509,3 @@ func dcClassify(ctx context.Context, err error) (reason string, definite bool) {
 	}
 	return "connection_error", false
 }
-

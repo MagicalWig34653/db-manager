@@ -20,10 +20,10 @@ import (
 // followed by a verified, lock-protected removal of the source.
 
 const (
-	dcMyDataMode   = "NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION"
-	dcMaxColumns   = 200000
-	dcMaxDefBytes  = 1 << 20
-	dcMyFKUnnamed  = "unnamed"
+	dcMyDataMode  = "NO_AUTO_VALUE_ON_ZERO,NO_BACKSLASH_ESCAPES,NO_ENGINE_SUBSTITUTION"
+	dcMaxColumns  = 200000
+	dcMaxDefBytes = 1 << 20
+	dcMyFKUnnamed = "unnamed"
 )
 
 var (
@@ -60,7 +60,7 @@ func (q *dcQuoter) list(names []string) string {
 }
 
 type myTable struct {
-	name, typ, engine        string
+	name, typ, engine         string
 	rows, dataBytes, idxBytes sql.NullInt64
 }
 
@@ -261,8 +261,12 @@ func buildMySQLCopy(ctx context.Context, env *opEnv, action string, r core.DBCop
 	if rename {
 		st.view.AffectedObjects = append(st.view.AffectedObjects, "database:"+src)
 	}
-	block := func(format string, args ...any) { st.view.Blockers = append(st.view.Blockers, fmt.Sprintf(format, args...)) }
-	warn := func(format string, args ...any) { st.view.Warnings = append(st.view.Warnings, fmt.Sprintf(format, args...)) }
+	block := func(format string, args ...any) {
+		st.view.Blockers = append(st.view.Blockers, fmt.Sprintf(format, args...))
+	}
+	warn := func(format string, args ...any) {
+		st.view.Warnings = append(st.view.Warnings, fmt.Sprintf(format, args...))
+	}
 
 	// Resume: what already exists in the target.
 	var tgtTables map[string]myTable
@@ -464,6 +468,7 @@ func buildMySQLCopy(ctx context.Context, env *opEnv, action string, r core.DBCop
 			}
 			return nil
 		}
+		d.text = dcRewriteDefinition(d, src, dst)
 		totalDef += len(d.text)
 		if totalDef > core.DBCopyMaxPlanBytes {
 			return public("result_too_large", "Die Definitionen der Datenbank überschreiten die zulässige Plangröße.")
@@ -1061,4 +1066,98 @@ func myExternalRefs(ctx context.Context, q metadataQuerier, schema string, renam
 		return a.Name < b.Name
 	})
 	return out, truncated, nil
+}
+
+// dcRewriteDefinition points the self references the server itself writes into
+// a stored definition at the target database. Views are stored fully
+// qualified (`db`.`table`); MariaDB also qualifies the header of a trigger.
+// User written bodies (routines, triggers, events) are left unchanged: their
+// explicit mentions of the source are reported as warnings.
+func dcRewriteDefinition(d myDef, src, dst string) string {
+	switch d.kind {
+	case "view":
+		return dcRewriteQualified(d.text, src, dst)
+	case "trigger":
+		if i := strings.Index(d.text, " FOR EACH ROW"); i > 0 {
+			return dcRewriteQualified(d.text[:i], src, dst) + d.text[i:]
+		}
+	}
+	return d.text
+}
+
+// dcRewriteQualified replaces `src`. by `dst`. in backtick quoted form outside
+// of string literals and comments.
+func dcRewriteQualified(text, src, dst string) string {
+	var out strings.Builder
+	quote := func(name string) string { return "`" + strings.ReplaceAll(name, "`", "``") + "`" }
+	for i := 0; i < len(text); {
+		c := text[i]
+		switch {
+		case c == '\'' || c == '"':
+			j := i + 1
+			for j < len(text) {
+				if text[j] == '\\' && j+1 < len(text) {
+					j += 2
+					continue
+				}
+				if text[j] == c {
+					if j+1 < len(text) && text[j+1] == c {
+						j += 2
+						continue
+					}
+					break
+				}
+				j++
+			}
+			if j < len(text) {
+				j++
+			}
+			out.WriteString(text[i:j])
+			i = j
+		case c == '`':
+			j := i + 1
+			var name strings.Builder
+			for j < len(text) {
+				if text[j] == '`' {
+					if j+1 < len(text) && text[j+1] == '`' {
+						name.WriteByte('`')
+						j += 2
+						continue
+					}
+					break
+				}
+				name.WriteByte(text[j])
+				j++
+			}
+			if j < len(text) {
+				j++
+			}
+			if name.String() == src && j < len(text) && text[j] == '.' {
+				out.WriteString(quote(dst))
+			} else {
+				out.WriteString(text[i:j])
+			}
+			i = j
+		case c == '-' && strings.HasPrefix(text[i:], "-- "), c == '#':
+			j := strings.IndexByte(text[i:], '\n')
+			if j < 0 {
+				j = len(text) - i
+			}
+			out.WriteString(text[i : i+j])
+			i += j
+		case c == '/' && strings.HasPrefix(text[i:], "/*"):
+			j := strings.Index(text[i+2:], "*/")
+			if j < 0 {
+				out.WriteString(text[i:])
+				i = len(text)
+			} else {
+				out.WriteString(text[i : i+2+j+2])
+				i += 2 + j + 2
+			}
+		default:
+			out.WriteByte(c)
+			i++
+		}
+	}
+	return out.String()
 }

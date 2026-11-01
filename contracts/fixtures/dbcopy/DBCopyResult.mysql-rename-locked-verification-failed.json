@@ -1,0 +1,100 @@
+{
+  "action": "database_rename",
+  "outcome": "partial",
+  "reason": "verification_failed",
+  "message": "Die Kopie wurde angelegt, die Verifikation ist aber fehlgeschlagen oder nicht möglich. Die Quelle wurde nicht gelöscht.",
+  "source_state": "intact",
+  "target_state": "partial",
+  "phases": [
+    {
+      "id": "create_database",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "tables",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "data",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "foreign_keys",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "routines",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "views",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "triggers",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "events",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "verify",
+      "status": "done",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "drop_source",
+      "status": "failed",
+      "objects_total": 2,
+      "objects_done": 0,
+      "reason": "verification_failed",
+      "message": "Unter der Schreibsperre weichen Quelle und Kopie ab; die Quelle wurde nicht gelöscht."
+    },
+    {
+      "id": "enable_events",
+      "status": "skipped",
+      "objects_total": 1,
+      "objects_done": 0,
+      "reason": "verification_failed",
+      "message": "Die Verifikation der Kopie ist fehlgeschlagen."
+    }
+  ],
+  "failures": [],
+  "failures_truncated": false,
+  "verification": {
+    "state": "failed",
+    "tables_compared": 4,
+    "checksums": true,
+    "mismatches": [
+      {
+        "kind": "table",
+        "name": "parent",
+        "reason": "row_count_differs"
+      }
+    ],
+    "mismatches_truncated": false
+  },
+  "statements_total": 47,
+  "statements_executed": 43,
+  "atomic": false,
+  "can_resume": true,
+  "next_step": "Abweichungen in verification prüfen; dann Ziel korrigieren oder mit resume=true ergänzen."
+}

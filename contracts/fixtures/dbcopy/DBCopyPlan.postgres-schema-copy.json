@@ -1,0 +1,215 @@
+{
+  "action": "database_copy",
+  "driver": "postgres",
+  "scope": "schema",
+  "source": "dc_src",
+  "target": "dc_dst",
+  "content": "structure_and_data",
+  "resume": false,
+  "statements": [
+    "CREATE SCHEMA \"dc_dst\"",
+    "SET LOCAL search_path TO \"dc_dst\"",
+    "CREATE SEQUENCE \"dc_dst\".\"audit_id_seq\" AS integer INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1 NO CYCLE",
+    "CREATE SEQUENCE \"dc_dst\".\"parent_id_seq\" AS integer INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1 NO CYCLE",
+    "CREATE TABLE \"dc_dst\".\"audit\" (LIKE \"dc_src\".\"audit\" INCLUDING ALL)",
+    "ALTER TABLE \"dc_dst\".\"audit\" ALTER COLUMN \"id\" SET DEFAULT nextval('\"dc_dst\".\"audit_id_seq\"'::regclass)",
+    "ALTER SEQUENCE \"dc_dst\".\"audit_id_seq\" OWNED BY \"dc_dst\".\"audit\".\"id\"",
+    "CREATE TABLE \"dc_dst\".\"child\" (LIKE \"dc_src\".\"child\" INCLUDING ALL)",
+    "CREATE TABLE \"dc_dst\".\"odd \"\" tbl\" (LIKE \"dc_src\".\"odd \"\" tbl\" INCLUDING ALL)",
+    "CREATE TABLE \"dc_dst\".\"parent\" (LIKE \"dc_src\".\"parent\" INCLUDING ALL)",
+    "ALTER TABLE \"dc_dst\".\"parent\" ALTER COLUMN \"id\" SET DEFAULT nextval('\"dc_dst\".\"parent_id_seq\"'::regclass)",
+    "ALTER SEQUENCE \"dc_dst\".\"parent_id_seq\" OWNED BY \"dc_dst\".\"parent\".\"id\"",
+    "CREATE FUNCTION \"dc_dst\".bump()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$ BEGIN NEW.qty := NEW.qty + 100; RETURN NEW; END $function$\n",
+    "CREATE FUNCTION \"dc_dst\".fn_double(x integer)\n RETURNS integer\n LANGUAGE sql\n IMMUTABLE\nAS $function$SELECT x * 2$function$\n",
+    "INSERT INTO \"dc_dst\".\"audit\" (\"id\", \"msg\") OVERRIDING SYSTEM VALUE SELECT \"id\", \"msg\" FROM \"dc_src\".\"audit\"",
+    "INSERT INTO \"dc_dst\".\"child\" (\"id\", \"pid\", \"qty\") OVERRIDING SYSTEM VALUE SELECT \"id\", \"pid\", \"qty\" FROM \"dc_src\".\"child\"",
+    "INSERT INTO \"dc_dst\".\"odd \"\" tbl\" (\"v\") OVERRIDING SYSTEM VALUE SELECT \"v\" FROM \"dc_src\".\"odd \"\" tbl\"",
+    "INSERT INTO \"dc_dst\".\"parent\" (\"id\", \"name\", \"note\", \"raw\") OVERRIDING SYSTEM VALUE SELECT \"id\", \"name\", \"note\", \"raw\" FROM \"dc_src\".\"parent\"",
+    "SELECT setval('\"dc_dst\".\"audit_id_seq\"'::regclass, last_value, is_called) FROM \"dc_src\".\"audit_id_seq\"",
+    "SELECT setval(pg_get_serial_sequence('\"dc_dst\".\"child\"', 'id'), last_value, is_called) FROM \"dc_src\".\"child_id_seq\"",
+    "SELECT setval('\"dc_dst\".\"parent_id_seq\"'::regclass, last_value, is_called) FROM \"dc_src\".\"parent_id_seq\"",
+    "ALTER TABLE \"dc_dst\".\"child\" ADD CONSTRAINT \"child_pid_fkey\" FOREIGN KEY (pid) REFERENCES parent(id) ON DELETE CASCADE",
+    "CREATE VIEW \"dc_dst\".\"v_sum\" AS SELECT p.name,\n    count(c.id) AS n\n   FROM parent p\n     LEFT JOIN child c ON c.pid = p.id\n  GROUP BY p.name",
+    "CREATE VIEW \"dc_dst\".\"v1_dep\" AS SELECT name\n   FROM v_sum",
+    "CREATE TRIGGER tr_child_bi BEFORE INSERT ON \"child\" FOR EACH ROW EXECUTE FUNCTION bump()"
+  ],
+  "warnings": [
+    "Rechte (ACLs), Eigentümer, Kommentare an Sichten und Funktionen, Statistikobjekte und Berechtigungen auf Sequenzen werden nicht kopiert; Tabellen übernehmen Indizes, Standardwerte, CHECK-Bedingungen, Identitäten und Tabellenkommentare.",
+    "Die Kopie läuft in einer einzigen Transaktion mit konsistentem Schnappschuss (REPEATABLE READ): ganz oder gar nicht, bei Fehler oder Abbruch bleibt nichts zurück. Große Schemas können lange Sperren auf neuen Objekten und viel Speicher für das WAL benötigen.",
+    "Sequenzzähler werden zum Zeitpunkt der Kopie übernommen; die Quelle behält ihre eigenen Zähler. Fremdschlüssel, Trigger und Sichten werden nach den Daten angelegt.",
+    "Daten werden pro Tabelle mit INSERT ... SELECT kopiert und anschließend über Zeilenzahl und Prüfsumme gegen die Quelle verglichen."
+  ],
+  "affected_objects": [
+    "schema:dc_dst"
+  ],
+  "phases": [
+    {
+      "id": "create_schema",
+      "label": "Schema anlegen",
+      "objects": 1,
+      "statements": 2,
+      "destructive": false
+    },
+    {
+      "id": "sequences",
+      "label": "Sequenzen anlegen",
+      "objects": 2,
+      "statements": 2,
+      "destructive": false
+    },
+    {
+      "id": "tables",
+      "label": "Tabellen anlegen",
+      "objects": 4,
+      "statements": 8,
+      "destructive": false
+    },
+    {
+      "id": "functions",
+      "label": "Funktionen anlegen",
+      "objects": 2,
+      "statements": 2,
+      "destructive": false
+    },
+    {
+      "id": "data",
+      "label": "Daten kopieren und Zähler setzen",
+      "objects": 7,
+      "statements": 7,
+      "destructive": false
+    },
+    {
+      "id": "foreign_keys",
+      "label": "Fremdschlüssel anlegen",
+      "objects": 1,
+      "statements": 1,
+      "destructive": false
+    },
+    {
+      "id": "views",
+      "label": "Sichten anlegen",
+      "objects": 2,
+      "statements": 2,
+      "destructive": false
+    },
+    {
+      "id": "triggers",
+      "label": "Trigger anlegen",
+      "objects": 1,
+      "statements": 1,
+      "destructive": false
+    },
+    {
+      "id": "verify",
+      "label": "Kopie verifizieren",
+      "objects": 0,
+      "statements": 0,
+      "destructive": false
+    }
+  ],
+  "objects": [
+    {
+      "kind": "sequence",
+      "name": "audit_id_seq",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "sequence",
+      "name": "parent_id_seq",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "table",
+      "name": "audit",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": 16384
+    },
+    {
+      "kind": "table",
+      "name": "child",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": 24576
+    },
+    {
+      "kind": "table",
+      "name": "odd \" tbl",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": 16384
+    },
+    {
+      "kind": "table",
+      "name": "parent",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": 49152
+    },
+    {
+      "kind": "function",
+      "name": "bump()",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "function",
+      "name": "fn_double(x integer)",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "view",
+      "name": "v_sum",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "view",
+      "name": "v1_dep",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    },
+    {
+      "kind": "trigger",
+      "name": "tr_child_bi",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null
+    }
+  ],
+  "objects_truncated": false,
+  "estimate": {
+    "tables": 4,
+    "views": 2,
+    "routines": 2,
+    "triggers": 1,
+    "events": 0,
+    "rows": 0,
+    "data_bytes": 106496,
+    "index_bytes": null,
+    "exact": false,
+    "timeout_ms": 600000,
+    "time_risk": "low"
+  },
+  "dependencies": [],
+  "dependencies_truncated": false,
+  "blockers": [],
+  "executable": true,
+  "atomic": true,
+  "confirmation": {
+    "action": "database_copy",
+    "destructive": false,
+    "target_name": "",
+    "current_database": false
+  },
+  "plan_sha256": "ef0145a7317f6b3afc5668c36201f5ee11f96f0c8167f434273be49bf3555e92"
+}
