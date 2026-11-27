@@ -1,5 +1,16 @@
 # Tatsächlicher Projektstand
 
+## Swift-Treiberspike: swift-nio-ssl 2.37.8 (27.11.2026)
+
+`spikes/drivers/swift/Package.resolved` pinnt swift-nio-ssl auf `2.37.8` (vorher `2.37.5`); der vendorte
+BoringSSL-Stand ist `8eb25be6` (Apache-2.0, vorher `817ab07e` mit OpenSSL-/ISC-Lizenzmix), es änderte sich nur
+dieser Pin. Die Lizenz- und Notice-Originaltexte liegen unverändert in `spikes/drivers/swift/licenses/` samt
+Erläuterung des veralteten „ISC and OpenSSL“-Verweises der Upstream-NOTICE
+([THIRD-PARTY-NOTICES](../spikes/drivers/swift/licenses/THIRD-PARTY-NOTICES.md)); `scripts/check-swift-spike-notices.py`
+prüft Pin, Prüfsummen und dass das Go-Image keinen Spike enthält. Lokal geprüft: `go test ./...`, Lockfile
+reproduzierbar (`swift package resolve --force-resolved-versions` ohne Änderung), `swift build -c release` und
+SQLite-Lauf des Spikes; Live-Datenbanklauf des Spikes (`SPIKE_LIVE=1`) nicht ausgeführt.
+
 ## Review-Reparaturen 17.11.2026
 
 Auf Branch `codex/review-fixes` sind drei hohe/mittlere und ein kleiner niedriger

@@ -22,3 +22,5 @@ jobs:
           git checkout --detach FETCH_HEAD
       - name: Check documentation
         run: python3 scripts/check-docs.py
+      - name: Check Swift spike lockfile and third-party notices
+        run: python3 scripts/check-swift-spike-notices.py

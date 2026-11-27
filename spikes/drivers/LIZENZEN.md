@@ -1,6 +1,6 @@
 # Lizenzinventar der Treiberproben
 
-Stand: 20.10.2026. Nur Untersuchungsabhängigkeiten, keine Freigabe für Produktverteilung.
+Stand: 20.10.2026, Swift-Abschnitt aktualisiert 27.11.2026 (swift-nio-ssl 2.37.8). Nur Untersuchungsabhängigkeiten, keine Freigabe für Produktverteilung.
 Eigener Code: AGPL-3.0-only. Die Paketversionen werden durch Lockdateien festgehalten.
 Die folgenden Dateinamen stammen tatsächlich aus den aufgelösten Quellen; sie ersetzen
 nicht deren Lizenztexte. Bei Distribution müssen sämtliche Lizenz-/Notice-Texte einschließlich
@@ -69,15 +69,18 @@ Die vollständig fixierten transitiven Module stehen oben und in `go/go.sum`.
 | [swift-log](https://github.com/apple/swift-log) | `1.16.1` | Apache-2.0 | LICENSE.txt, NOTICE.txt |
 | [swift-metrics](https://github.com/apple/swift-metrics) | `2.12.0` | Apache-2.0 | LICENSE.txt, NOTICE.txt |
 | [swift-nio](https://github.com/apple/swift-nio) | `2.104.0` | Apache-2.0 | LICENSE.txt, NOTICE.txt |
-| [swift-nio-ssl](https://github.com/apple/swift-nio-ssl) | `2.37.5` | Apache-2.0 | LICENSE.txt, NOTICE.txt |
+| [swift-nio-ssl](https://github.com/apple/swift-nio-ssl) | `2.37.8` | Apache-2.0 | LICENSE.txt, NOTICE.txt |
 | [swift-nio-transport-services](https://github.com/apple/swift-nio-transport-services) | `1.28.0` | Apache-2.0 | LICENSE.txt |
 | [swift-numerics](https://github.com/apple/swift-numerics) | `1.1.1` | Apache-2.0 mit Swift-Runtime-Ausnahme | LICENSE.txt |
 | [swift-service-lifecycle](https://github.com/swift-server/swift-service-lifecycle) | `2.13.0` | Apache-2.0 | LICENSE.txt, NOTICE.txt |
 | [swift-system](https://github.com/apple/swift-system) | `1.8.1` | Apache-2.0 mit Swift-Runtime-Ausnahme | LICENSE.txt |
 
 MySQLNIO und PostgresNIO: MIT. Apple-Swift-Pakete überwiegend Apache-2.0 mit Runtime-Ausnahme;
-maßgeblich ist der jeweilige Originaltext. SwiftNIO SSL/Swift Crypto enthalten BoringSSL und weitere
-Drittanteile; deren Notices im Quellbaum sind zusätzlich erforderlich. SQLite3 wird aus dem Apple-SDK
+maßgeblich ist der jeweilige Originaltext. SwiftNIO SSL (BoringSSL `8eb25be6`) und Swift Crypto
+(BoringSSL `0226f304`) enthalten je eine eigene BoringSSL-Kopie unter Apache-2.0; deren tatsächliche Lizenz-
+und Notice-Texte liegen unverändert in [`swift/licenses/`](swift/licenses/THIRD-PARTY-NOTICES.md) und müssen
+bei jeder Weitergabe beigelegt werden. Der Satz „ISC and OpenSSL license“ in der swift-nio-ssl-NOTICE ist für
+den gepinnten Stand veraltet (siehe dort). SQLite3 wird aus dem Apple-SDK
 gebunden und im Spike nicht mitkopiert. GRDB/NIOSSH werden nur untersucht, nicht eingebunden.
 Containerbilder sind Werkzeuge der lokalen Untersuchung und werden nicht verteilt.
 
