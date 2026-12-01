@@ -200,3 +200,26 @@ func TestImportHTTPSpoolIsRemovedOnEveryPath(t *testing.T) {
 		t.Fatalf("spool files left: %d", len(left))
 	}
 }
+
+// Startup and upload remove only spool files that no live job can still use.
+func TestImportSpoolCleanupKeepsFreshFiles(t *testing.T) {
+	dir := t.TempDir()
+	old := dir + "/" + importSpoolPrefix + "old"
+	fresh := dir + "/" + importSpoolPrefix + "fresh"
+	other := dir + "/unrelated"
+	for _, name := range []string{old, fresh, other} {
+		if err := os.WriteFile(name, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	past := time.Now().Add(-2 * importSpoolMaxAge)
+	if err := os.Chtimes(old, past, past); err != nil {
+		t.Fatal(err)
+	}
+	_ = New(nil, "token", WithImportSpoolDir(dir))
+	for name, want := range map[string]bool{old: false, fresh: true, other: true} {
+		if _, err := os.Stat(name); (err == nil) != want {
+			t.Fatalf("%s exists=%v want %v", name, err == nil, want)
+		}
+	}
+}

@@ -130,7 +130,7 @@ Fehlertexte sind feste öffentliche Meldungen ohne rohe DSNs, SQL oder Passwört
 CSV-Importe streamen: Der Upload landet als Zwischendatei in `<DBM_DATA_DIR>/import-spool` (im Container `/data/import-spool`,
 nicht `/tmp`, das nur 16 MiB tmpfs ist), Entpackung, Zeichensatz, Prüfung und Zerlegung laufen als Strom. Der Heap wächst je Import
 höchstens um 16 MiB (gemessen 2 bis 3 MiB bei 45 MiB), unabhängig von der Dateigröße. Zwei Slots belegen höchstens 128 MiB im Datenvolume;
-die Dateien werden nach jedem Lauf entfernt, beim Start verwaiste gelöscht. SQL-Importe lesen die Datei weiter vollständig
+die Dateien werden nach jedem Lauf entfernt; nach einem Abbruch (etwa SIGTERM während eines Jobs) verbliebene werden nach 15 Minuten beim nächsten Start oder Upload gelöscht. SQL-Importe lesen die Datei weiter vollständig
 (Größenordnung dreifache Dateigröße je Slot); dafür mindestens 1 GiB Containerlimit setzen. Details: [IMPORT-API](../contracts/IMPORT-API.md).
 
 ## Container-Image

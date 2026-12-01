@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -75,23 +76,36 @@ func (s *importSpool) remove() {
 
 // WithImportSpoolDir sets the directory for uploaded import files. The container
 // root is read-only and /tmp is a small tmpfs, so deployments point it at the
-// data volume. The directory is created on demand; leftovers of an earlier
-// process are removed at start.
+// data volume. The directory is created on demand. Leftovers of an earlier
+// process (for example after SIGTERM during a job) are removed once they are
+// older than any live upload or job can be, so a second instance never deletes
+// files that are still in use.
 func WithImportSpoolDir(dir string) Option {
 	return func(a *API) {
 		a.importSpoolDir = dir
-		if dir != "" {
-			entries, _ := os.ReadDir(dir)
-			for _, entry := range entries {
-				if !entry.IsDir() && len(entry.Name()) > len(importSpoolPrefix) && entry.Name()[:len(importSpoolPrefix)] == importSpoolPrefix {
-					_ = os.Remove(filepath.Join(dir, entry.Name()))
-				}
-			}
-		}
+		removeStaleImportSpool(dir)
 	}
 }
 
 const importSpoolPrefix = "dbm-import-"
+
+// importSpoolMaxAge exceeds the 60 s upload read deadline plus the 300 s job timeout.
+const importSpoolMaxAge = 15 * time.Minute
+
+func removeStaleImportSpool(dir string) {
+	if dir == "" {
+		return
+	}
+	entries, _ := os.ReadDir(dir)
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasPrefix(entry.Name(), importSpoolPrefix) {
+			continue
+		}
+		if info, err := entry.Info(); err == nil && time.Since(info.ModTime()) > importSpoolMaxAge {
+			_ = os.Remove(filepath.Join(dir, entry.Name()))
+		}
+	}
+}
 
 func (a *API) createImportSpool() (*os.File, error) {
 	dir := a.importSpoolDir
@@ -99,6 +113,7 @@ func (a *API) createImportSpool() (*os.File, error) {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
 		}
+		removeStaleImportSpool(dir)
 	}
 	return os.CreateTemp(dir, importSpoolPrefix+"*")
 }

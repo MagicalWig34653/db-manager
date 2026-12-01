@@ -103,3 +103,59 @@ func TestProbeImportValidatesAcrossChunks(t *testing.T) {
 		t.Fatal("empty accepted")
 	}
 }
+
+// changingSource serves the first `stable` opens with old and later opens with
+// replacement, like a file that is replaced between plan and write pass.
+type changingSource struct {
+	old, replacement string
+	stable           int
+	opens            *int
+}
+
+func (c changingSource) Open() (io.ReadCloser, error) {
+	*c.opens++
+	if *c.opens <= c.stable {
+		return io.NopCloser(strings.NewReader(c.old)), nil
+	}
+	return io.NopCloser(strings.NewReader(c.replacement)), nil
+}
+
+// The write pass must read exactly the bytes the confirmed plan was made from.
+func TestSQLiteImportRejectsSourceChangedAfterPlan(t *testing.T) {
+	e := testEngine(t)
+	c := sqliteConnection()
+	ctx := context.Background()
+	execute(t, e, c, `CREATE TABLE p12_rows (id INTEGER PRIMARY KEY, value VARCHAR(100))`)
+	r := importRequest(c)
+	p, err := e.PlanImport(ctx, r, core.ImportBytes([]byte("1,alt")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opens := 0
+	// Execute opens the file for the probe, the plan recomputation and the write pass.
+	src := changingSource{old: "1,alt", replacement: "1,neu", stable: 2, opens: &opens}
+	res, err := e.ExecuteImport(ctx, importConfirm(r, p), src, nil)
+	var public *core.Error
+	if !errors.As(err, &public) || public.Code != "plan_mismatch" {
+		t.Fatalf("changed source accepted: %#v %v", res, err)
+	}
+	if opens != 3 {
+		t.Fatalf("opens %d", opens)
+	}
+	if n := execute(t, e, c, "SELECT count(*) FROM p12_rows").Results[0].Rows[0][0].Value; n != "0" {
+		t.Fatalf("rows committed: %s", n)
+	}
+}
+
+// A multi-byte character cut by the byte limit is a size error, not an encoding error.
+func TestProbeImportReportsByteLimitBeforeCutRune(t *testing.T) {
+	r := core.ImportRequest{Format: "csv", MaxBytes: 3}
+	if err := normalizeImportOptions(&r); err != nil {
+		t.Fatal(err)
+	}
+	err := probeImport(context.Background(), r, core.ImportBytes([]byte("abé")))
+	var public *core.Error
+	if !errors.As(err, &public) || public.Code != "import_too_large" {
+		t.Fatalf("%v", err)
+	}
+}

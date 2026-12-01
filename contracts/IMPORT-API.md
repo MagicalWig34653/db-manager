@@ -42,7 +42,7 @@ bleibt. Dieselbe Ausführungsanfrage ein zweites Mal liefert `plan_mismatch` ("b
 ein neuer Plan-Aufruf mit gleichem Inhalt macht den Hash wieder nutzbar (bewusster zweiter Import).
 Nach Serverneustart ist der Schutz zurückgesetzt. **Speicher (CSV, Streaming):** Der Upload wird als
 Datei zwischengespeichert (`DBM_DATA_DIR/import-spool`, höchstens 64 MiB je Slot, nach Plan, Ausführung
-oder Fehler entfernt, beim Start verwaiste Dateien gelöscht); Entpackung, Zeichensatz, Prüfung, Hash und
+oder Fehler entfernt, nach einem Abbruch verbliebene Dateien nach 15 Minuten gelöscht); Entpackung, Zeichensatz, Prüfung, Hash und
 CSV-Zerlegung laufen als Strom, Plan und Ausführung lesen die Datei je einmal erneut. Der Heap wächst
 dadurch nicht mit der Dateigröße: gemessen 2 bis 3 MiB Spitze bei einer 45-MiB-CSV (auch gzip, ISO-8859-1
 und über HTTP), dokumentiertes Limit 16 MiB Heap-Zuwachs je Import, bei zwei Slots also etwa 32 MiB statt

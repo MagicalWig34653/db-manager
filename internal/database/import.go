@@ -90,7 +90,7 @@ func openImportText(ctx context.Context, r core.ImportRequest, src core.ImportSo
 		return nil, invalidImport()
 	}
 	t := &importText{hash: sha256.New(), closers: []io.Closer{raw}}
-	var stream io.Reader = &importStreamReader{ctx: ctx, r: raw}
+	var stream io.Reader = &importStreamReader{ctx: ctx, r: &limitedImportReader{r: raw, max: core.MaxImportBytes, err: invalidImport()}}
 	if r.Compression == "gzip" {
 		z, err := gzip.NewReader(stream)
 		if err != nil {
@@ -130,6 +130,10 @@ func probeImport(ctx context.Context, r core.ImportRequest, src core.ImportSourc
 	carry, total := 0, 0
 	for {
 		n, err := t.br.Read(buf[carry:])
+		if err != nil && err != io.EOF {
+			// A limit or stream error outranks an incomplete rune at the cut.
+			return err
+		}
 		total += n
 		chunk := buf[:carry+n]
 		end := len(chunk)
@@ -153,9 +157,6 @@ func probeImport(ctx context.Context, r core.ImportRequest, src core.ImportSourc
 				return invalidImport()
 			}
 			return nil
-		}
-		if err != nil {
-			return err
 		}
 	}
 }
@@ -241,7 +242,7 @@ func scanImportCSV(ctx context.Context, src core.ImportSource, r core.ImportRequ
 	if r.CSV.Header {
 		header, err := reader.read(ctx)
 		if err != nil {
-			if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			if errors.Is(err, io.EOF) {
 				return p, "", invalidImport()
 			}
 			return p, "", err
@@ -302,24 +303,26 @@ func scanImportCSV(ctx context.Context, src core.ImportSource, r core.ImportRequ
 	}
 	return p, text.sum(), nil
 }
-func makeImportPlan(ctx context.Context, q metadataQuerier, r core.ImportRequest, src core.ImportSource) (core.ImportPlan, []core.TableColumn, error) {
+
+// makeImportPlan also returns the SHA-256 of the decoded file that the plan binds.
+func makeImportPlan(ctx context.Context, q metadataQuerier, r core.ImportRequest, src core.ImportSource) (core.ImportPlan, []core.TableColumn, string, error) {
 	if !validTableRef(r.Table) {
-		return core.ImportPlan{}, nil, invalidImport()
+		return core.ImportPlan{}, nil, "", invalidImport()
 	}
 	d, err := describe(ctx, q, r.Connection, r.Table)
 	if err != nil {
-		return core.ImportPlan{}, nil, safe(ctx, err)
+		return core.ImportPlan{}, nil, "", safe(ctx, err)
 	}
 	if err = checkImportPostgres(ctx, q, r.Connection, d); err != nil {
-		return core.ImportPlan{}, nil, err
+		return core.ImportPlan{}, nil, "", err
 	}
 	cols, statement, err := importColumns(d, r)
 	if err != nil {
-		return core.ImportPlan{}, nil, err
+		return core.ImportPlan{}, nil, "", err
 	}
 	p, fileHash, err := scanImportCSV(ctx, src, r, cols, nil)
 	if err != nil {
-		return p, nil, err
+		return p, nil, "", err
 	}
 	// Bind file contents, all options, the destination and observed schema. Passwords
 	// are excluded; the authenticated database identity remains part of the digest.
@@ -333,7 +336,7 @@ func makeImportPlan(ctx context.Context, q metadataQuerier, r core.ImportRequest
 		File        string
 	}{bound, d, fileHash})
 	p.Plan, err = dbplan.NewPlan(r.Connection.Driver, []string{statement, "-- import-bindings-sha256: " + importHash(encoded)}, []string{"Nur direkte Zeilen; Trigger, Sequenzen und externe Effekte sind nicht allgemein rücknehmbar. Typprüfung ist konservativ; Constraints werden erst beim Schreiben geprüft."}, []string{d.Table.Schema + "." + d.Table.Name})
-	return p, cols, err
+	return p, cols, fileHash, err
 }
 func importHash(data []byte) string { s := sha256.Sum256(data); return hex.EncodeToString(s[:]) }
 func (e *Engine) PlanImport(ctx context.Context, r core.ImportRequest, src core.ImportSource) (core.ImportPlan, error) {
@@ -359,7 +362,7 @@ func (e *Engine) PlanImport(ctx context.Context, r core.ImportRequest, src core.
 		return core.ImportPlan{}, err
 	}
 	defer closeDB()
-	p, _, err := makeImportPlan(ctx, db, r, src)
+	p, _, _, err := makeImportPlan(ctx, db, r, src)
 	if err == nil && core.IsPlanPreflight(ctx) && e.plans.isConsumed("import:"+p.SHA256) {
 		// Execute pre-check: refuse a consumed plan synchronously, without releasing it.
 		return core.ImportPlan{}, public("plan_mismatch", "Importplan ist verbraucht (ein Ausführungsversuch hat begonnen). Neue Vorschau erforderlich.")
@@ -432,7 +435,7 @@ func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, src co
 			return out, safe(ctx, err)
 		}
 	}
-	p, cols, err := makeImportPlan(ctx, session, r, src)
+	p, cols, fileHash, err := makeImportPlan(ctx, session, r, src)
 	if err != nil {
 		return out, err
 	}
@@ -458,7 +461,7 @@ func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, src co
 	}
 	// Recheck metadata while holding the write lock. PostgreSQL holds its relation
 	// lock from the first INSERT; savepoints preserve the transaction after conflicts.
-	_, _, err = scanImportCSV(ctx, src, r, cols, func(row int, cells []core.Cell, valid bool) error {
+	_, writeHash, err := scanImportCSV(ctx, src, r, cols, func(row int, cells []core.Cell, valid bool) error {
 		out.Processed = row
 		defer func() {
 			if progress != nil {
@@ -528,6 +531,16 @@ func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, src co
 		out.Inserted++
 		return nil
 	})
+	if err == nil && writeHash != fileHash {
+		// The source changed between the confirmed plan and the write pass: nothing
+		// of this run may be committed.
+		if rollbackImport(session) != nil {
+			out.Outcome = "outcome_unknown"
+			out.Reason = "plan_mismatch"
+			return out, nil
+		}
+		return emptyImportResult(), public("plan_mismatch", "Importdatei hat sich seit dem Plan geändert.")
+	}
 	for _, issue := range p.Errors {
 		addImportIssue(&out.Errors, &out.ErrorsTruncated, issue.Row, issue.Column, issue.Code)
 	}
