@@ -2,6 +2,7 @@
 package database
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -13,16 +14,17 @@ import (
 	"github.com/MagicalWig34653/db-manager/internal/core"
 )
 
-// csvImportReader parses one bounded record at a time, preserving quoted newlines.
-// Quote escaping is either doubled quotes or an explicit backslash escape.
+// csvImportReader parses one bounded record at a time from a stream, preserving
+// quoted newlines. It rejects invalid UTF-8 and NUL bytes while reading, so the
+// file never has to be held in memory. Quote escaping is either doubled quotes or
+// an explicit backslash escape.
 type csvImportReader struct {
-	text             string
-	pos              int
+	br               *bufio.Reader
 	separator, quote rune
 	backslash        bool
 }
 
-func newCSVImportReader(text string, o core.CSVImportOptions) (*csvImportReader, error) {
+func newCSVImportReader(br *bufio.Reader, o core.CSVImportOptions) (*csvImportReader, error) {
 	sep, quote := ',', '"'
 	if o.Separator != "" {
 		if utf8.RuneCountInString(o.Separator) != 1 {
@@ -39,11 +41,23 @@ func newCSVImportReader(text string, o core.CSVImportOptions) (*csvImportReader,
 	if sep == quote || sep == '\n' || sep == '\r' || sep == 0 || sep == '\\' || quote == '\n' || quote == '\r' || quote == 0 || quote == '\\' || (o.Escape != "" && o.Escape != "double" && o.Escape != "backslash") {
 		return nil, invalidImport()
 	}
-	return &csvImportReader{text: text, separator: sep, quote: quote, backslash: o.Escape == "backslash"}, nil
+	return &csvImportReader{br: br, separator: sep, quote: quote, backslash: o.Escape == "backslash"}, nil
+}
+
+// rune reads the next rune; io.EOF marks the end of the file.
+func (r *csvImportReader) rune() (rune, error) {
+	c, n, err := r.br.ReadRune()
+	if err != nil {
+		return 0, err
+	}
+	if c == 0 || (c == utf8.RuneError && n == 1) {
+		return 0, invalidImport()
+	}
+	return c, nil
 }
 func (r *csvImportReader) read(ctx context.Context) ([]string, error) {
-	if r.pos == len(r.text) {
-		return nil, io.EOF
+	if _, err := r.br.Peek(1); err != nil {
+		return nil, err
 	}
 	values := []string{}
 	rowBytes := 0
@@ -63,28 +77,42 @@ func (r *csvImportReader) read(ctx context.Context) ([]string, error) {
 		started = false
 		return nil
 	}
-	for r.pos < len(r.text) {
-		if r.pos%4096 == 0 && ctx.Err() != nil {
-			return nil, ctx.Err()
+	for {
+		c, err := r.rune()
+		if err == io.EOF {
+			break
 		}
-		c, n := utf8.DecodeRuneInString(r.text[r.pos:])
-		r.pos += n
+		if err != nil {
+			return nil, err
+		}
 		if quoted {
 			if c == r.quote {
-				next, m := utf8.DecodeRuneInString(r.text[r.pos:])
-				if !r.backslash && next == r.quote {
-					b.WriteRune(next)
-					r.pos += m
+				doubled := false
+				if !r.backslash {
+					next, err := r.rune()
+					switch {
+					case err == nil && next == r.quote:
+						doubled = true
+					case err == nil:
+						_ = r.br.UnreadRune()
+					case err != io.EOF:
+						return nil, err
+					}
+				}
+				if doubled {
+					b.WriteRune(r.quote)
 				} else {
 					quoted = false
 					closed = true
 				}
 			} else if c == '\\' && r.backslash {
-				if r.pos == len(r.text) {
+				next, err := r.rune()
+				if err == io.EOF {
 					return nil, invalidImport()
 				}
-				next, m := utf8.DecodeRuneInString(r.text[r.pos:])
-				r.pos += m
+				if err != nil {
+					return nil, err
+				}
 				if next != r.quote && next != '\\' {
 					b.WriteRune('\\')
 				}
@@ -99,8 +127,14 @@ func (r *csvImportReader) read(ctx context.Context) ([]string, error) {
 					return nil, err
 				}
 			case c == '\n' || c == '\r':
-				if c == '\r' && r.pos < len(r.text) && r.text[r.pos] == '\n' {
-					r.pos++
+				if c == '\r' {
+					next, err := r.br.Peek(1)
+					if err != nil && err != io.EOF {
+						return nil, err
+					}
+					if err == nil && next[0] == '\n' {
+						_, _ = r.br.Discard(1)
+					}
 				}
 				if err := appendValue(); err != nil {
 					return nil, err

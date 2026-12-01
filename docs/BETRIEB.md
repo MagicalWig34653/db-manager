@@ -125,6 +125,14 @@ TIMESTAMPTZ erhält den Zeitpunkt, nicht eine ursprüngliche nicht gespeicherte 
 SQLite-Dynamic-Typing erzeugt keine zusätzliche exakte DECIMAL-Speichersemantik.
 Fehlertexte sind feste öffentliche Meldungen ohne rohe DSNs, SQL oder Passwörter.
 
+## Importspeicher
+
+CSV-Importe streamen: Der Upload landet als Zwischendatei in `<DBM_DATA_DIR>/import-spool` (im Container `/data/import-spool`,
+nicht `/tmp`, das nur 16 MiB tmpfs ist), Entpackung, Zeichensatz, Prüfung und Zerlegung laufen als Strom. Der Heap wächst je Import
+höchstens um 16 MiB (gemessen 2 bis 3 MiB bei 45 MiB), unabhängig von der Dateigröße. Zwei Slots belegen höchstens 128 MiB im Datenvolume;
+die Dateien werden nach jedem Lauf entfernt, beim Start verwaiste gelöscht. SQL-Importe lesen die Datei weiter vollständig
+(Größenordnung dreifache Dateigröße je Slot); dafür mindestens 1 GiB Containerlimit setzen. Details: [IMPORT-API](../contracts/IMPORT-API.md).
+
 ## Container-Image
 
 Der Workflow `.github/workflows/image.yml` baut das `Dockerfile` für `linux/amd64` und

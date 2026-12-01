@@ -32,6 +32,8 @@ type API struct {
 	owners    OwnerResolver
 	// ownerModel names the isolation guarantee of the owner resolver.
 	ownerModel string
+	// importSpoolDir holds uploaded import files while they are planned and executed.
+	importSpoolDir string
 }
 
 // StateStore is the optional persistent server state. It is only consulted from

@@ -160,10 +160,10 @@ func TestImportHTTP(t *testing.T) {
 // blockedImportEngine allows deterministic cancellation and memory-slot tests.
 type blockedImportEngine struct{ core.Engine }
 
-func (blockedImportEngine) PlanImport(context.Context, core.ImportRequest, []byte) (core.ImportPlan, error) {
+func (blockedImportEngine) PlanImport(context.Context, core.ImportRequest, core.ImportSource) (core.ImportPlan, error) {
 	return core.ImportPlan{}, nil
 }
-func (blockedImportEngine) ExecuteImport(ctx context.Context, _ core.ImportRequest, _ []byte, report func(core.ImportProgress)) (core.ImportResult, error) {
+func (blockedImportEngine) ExecuteImport(ctx context.Context, _ core.ImportRequest, _ core.ImportSource, report func(core.ImportProgress)) (core.ImportResult, error) {
 	report(core.ImportProgress{Total: 1})
 	<-ctx.Done()
 	return core.ImportResult{Outcome: "outcome_unknown", Reason: "query_canceled", Statements: []core.SQLStatementResult{}, Errors: []core.ImportIssue{}, Warnings: []string{}}, nil
@@ -206,7 +206,7 @@ func TestImportMultipartLimitsAndExpiry(t *testing.T) {
 	r.Header.Set("Content-Type", form.FormDataContentType())
 	r = r.WithContext(context.WithValue(r.Context(), bodyLimitKey{}, int64(1024)))
 	w := httptest.NewRecorder()
-	if _, _, ok := readImportUpload(w, r); ok || w.Code != 413 {
+	if _, _, ok := (&API{}).readImportUpload(w, r); ok || w.Code != 413 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	jobs := &importJobs{jobs: map[string]*importJob{"old": {finished: time.Now().Add(-6 * time.Minute)}, "running": {}}}

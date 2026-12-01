@@ -272,12 +272,12 @@ func TestReReview_CSVCancelUniform(t *testing.T) {
 		}
 		r := core.ImportRequest{Connection: s.c, Format: "csv", Table: core.TableRef{Name: "rrv_c"}, CSV: core.CSVImportOptions{Columns: []string{"id", "v"}}}
 		file := []byte(b.String())
-		p, err := s.e.PlanImport(context.Background(), r, file)
+		p, err := s.e.PlanImport(context.Background(), r, core.ImportBytes(file))
 		if err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		got, err := s.e.ExecuteImport(ctx, importConfirm(r, p), file, func(pr core.ImportProgress) {
+		got, err := s.e.ExecuteImport(ctx, importConfirm(r, p), core.ImportBytes(file), func(pr core.ImportProgress) {
 			if pr.Processed >= 500 {
 				cancel()
 			}

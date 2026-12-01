@@ -40,10 +40,19 @@ Wiederholung, Exactly-once- oder Mehrinstanz-Jobgarantie; Status benötigt diese
 serverseitig (im Speicher, 1 h) als verbraucht markiert, auch wenn das Ergebnis `outcome_unknown`
 bleibt. Dieselbe Ausführungsanfrage ein zweites Mal liefert `plan_mismatch` ("bereits ausgeführt");
 ein neuer Plan-Aufruf mit gleichem Inhalt macht den Hash wieder nutzbar (bewusster zweiter Import).
-Nach Serverneustart ist der Schutz zurückgesetzt. Speicher (gemessen, 61-MiB-CSV, zwei Slots parallel, einschließlich nicht eingesammelter Garbage):
-Plan etwa 320 MiB, Ausführung etwa 500 MiB Spitze (etwa 250 MiB je Slot: Datei, Entpackung/Dekodierung,
-Vorabprüfung des Plans, Jobdaten). Für 64-MiB-Dateien ist ein Containerlimit von mindestens 1 GiB
-vorzusehen; das Repository setzt kein Limit. Ledger-Grenzen: höchstens 4096 Einträge (bei Vollstand wird
+Nach Serverneustart ist der Schutz zurückgesetzt. **Speicher (CSV, Streaming):** Der Upload wird als
+Datei zwischengespeichert (`DBM_DATA_DIR/import-spool`, höchstens 64 MiB je Slot, nach Plan, Ausführung
+oder Fehler entfernt, beim Start verwaiste Dateien gelöscht); Entpackung, Zeichensatz, Prüfung, Hash und
+CSV-Zerlegung laufen als Strom, Plan und Ausführung lesen die Datei je einmal erneut. Der Heap wächst
+dadurch nicht mit der Dateigröße: gemessen 2 bis 3 MiB Spitze bei einer 45-MiB-CSV (auch gzip, ISO-8859-1
+und über HTTP), dokumentiertes Limit 16 MiB Heap-Zuwachs je Import, bei zwei Slots also etwa 32 MiB statt
+vorher etwa 500 MiB. Vorher (gemessen, 61-MiB-CSV, zwei Slots, mit Garbage): Plan etwa 320 MiB, Ausführung
+etwa 500 MiB. Der Zwischenspeicher braucht freien Platz auf dem Datenvolume (zwei Slots, bis 128 MiB).
+**Ausnahme SQL-Import:** SQL-Dateien werden weiter vollständig gelesen und in Anweisungen zerlegt (die Datei
+wird vor der ersten Anweisung als Ganzes geprüft); dort bleibt der Speicher von der Dateigröße abhängig
+(gemessen etwa 122 MiB Spitze bei einer 42-MiB-Datei, einschließlich Garbage des Tests). Für SQL-Dateien
+bis 64 MiB ist deshalb weiter ein Containerlimit von mindestens 1 GiB vorzusehen; das Repository setzt
+kein Limit. Ledger-Grenzen: höchstens 4096 Einträge (bei Vollstand wird
 zuerst Abgelaufenes, sonst der älteste entfernt, danach ist dessen Replay wieder möglich) und 1 h Lebensdauer.
 Die Vorabprüfung der Execute-Route gibt einen Hash nie frei und lehnt verbrauchte Pläne synchron mit 409
 `plan_mismatch` ab.

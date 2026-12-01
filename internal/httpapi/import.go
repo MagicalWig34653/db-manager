@@ -11,6 +11,8 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -57,8 +59,58 @@ func (a *API) importCapabilities(w http.ResponseWriter, r *http.Request) {
 		{"driver": "postgres", "sql": "limited", "csv": "limited", "reason": "CSV ohne Partitionen, Vererbung, Regeln oder Fremdtabellen; Sequenzen/externe Effekte nicht rücknehmbar."},
 	}})
 }
-func readImportUpload(w http.ResponseWriter, r *http.Request) (core.ImportRequest, []byte, bool) {
-	input := core.ImportRequest{Connection: core.Connection{TLSMode: "verify-full"}}
+
+// importSpool keeps an uploaded import file on disk. Plan, confirmation and
+// execution replay it as a stream, so the heap does not grow with the file size.
+type importSpool struct{ path string }
+
+func (s *importSpool) Open() (io.ReadCloser, error) { return os.Open(s.path) }
+
+// remove is safe on a nil spool.
+func (s *importSpool) remove() {
+	if s != nil {
+		_ = os.Remove(s.path)
+	}
+}
+
+// WithImportSpoolDir sets the directory for uploaded import files. The container
+// root is read-only and /tmp is a small tmpfs, so deployments point it at the
+// data volume. The directory is created on demand; leftovers of an earlier
+// process are removed at start.
+func WithImportSpoolDir(dir string) Option {
+	return func(a *API) {
+		a.importSpoolDir = dir
+		if dir != "" {
+			entries, _ := os.ReadDir(dir)
+			for _, entry := range entries {
+				if !entry.IsDir() && len(entry.Name()) > len(importSpoolPrefix) && entry.Name()[:len(importSpoolPrefix)] == importSpoolPrefix {
+					_ = os.Remove(filepath.Join(dir, entry.Name()))
+				}
+			}
+		}
+	}
+}
+
+const importSpoolPrefix = "dbm-import-"
+
+func (a *API) createImportSpool() (*os.File, error) {
+	dir := a.importSpoolDir
+	if dir != "" {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	return os.CreateTemp(dir, importSpoolPrefix+"*")
+}
+
+func (a *API) readImportUpload(w http.ResponseWriter, r *http.Request) (input core.ImportRequest, _ *importSpool, ok bool) {
+	input = core.ImportRequest{Connection: core.Connection{TLSMode: "verify-full"}}
+	var spool *importSpool
+	defer func() {
+		if !ok {
+			spool.remove()
+		}
+	}()
 	r.Body = http.MaxBytesReader(w, r.Body, requestBodyLimit(r))
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "multipart/form-data" {
@@ -70,7 +122,8 @@ func readImportUpload(w http.ResponseWriter, r *http.Request) (core.ImportReques
 		fail(w, 400, "invalid_import", "Ungültiger Upload.")
 		return input, nil, false
 	}
-	var metadata, data []byte
+	var metadata []byte
+	var fileBytes int64
 	seen := map[string]bool{}
 	for {
 		part, err := reader.NextPart()
@@ -92,11 +145,32 @@ func readImportUpload(w http.ResponseWriter, r *http.Request) (core.ImportReques
 		if name == "metadata" {
 			limit = MaxRequestBytes
 		}
-		// Pre-size from Content-Length so a large file is read once without doubling garbage.
-		var buf bytes.Buffer
-		if name == "file" && r.ContentLength > 0 {
-			buf.Grow(int(min(r.ContentLength, limit+1)))
+		if name == "file" {
+			// Stream the file part to disk; only a small copy buffer is ever in memory.
+			f, err := a.createImportSpool()
+			if err != nil {
+				part.Close()
+				fail(w, 503, "import_busy", "Import-Zwischenspeicher ist nicht verfügbar.")
+				return input, nil, false
+			}
+			spool = &importSpool{path: f.Name()}
+			n, err := io.Copy(f, io.LimitReader(part, limit+1))
+			if closeErr := f.Close(); err == nil {
+				err = closeErr
+			}
+			part.Close()
+			if err != nil {
+				importUploadError(w, err)
+				return input, nil, false
+			}
+			if n > limit {
+				fail(w, 413, "import_too_large", "Uploadteil ist zu groß.")
+				return input, nil, false
+			}
+			fileBytes = n
+			continue
 		}
+		var buf bytes.Buffer
 		_, err = buf.ReadFrom(io.LimitReader(part, limit+1))
 		b := buf.Bytes()
 		if err != nil {
@@ -110,18 +184,14 @@ func readImportUpload(w http.ResponseWriter, r *http.Request) (core.ImportReques
 			return input, nil, false
 		}
 		part.Close()
-		if name == "metadata" {
-			metadata = b
-		} else {
-			data = b
-		}
+		metadata = b
 	}
 	// Drain the epilogue through MaxBytesReader too; no unbounded extra body.
 	if _, err = io.Copy(io.Discard, r.Body); err != nil {
 		importUploadError(w, err)
 		return input, nil, false
 	}
-	if !seen["metadata"] || !seen["file"] || len(data) == 0 {
+	if !seen["metadata"] || !seen["file"] || fileBytes == 0 {
 		fail(w, 400, "invalid_import", "Metadaten und nichtleere Datei sind erforderlich.")
 		return input, nil, false
 	}
@@ -133,7 +203,7 @@ func readImportUpload(w http.ResponseWriter, r *http.Request) (core.ImportReques
 	if !decode(w, clone, &input) || !validConnection(w, input.Connection) {
 		return input, nil, false
 	}
-	return input, data, true
+	return input, spool, true
 }
 func importUploadError(w http.ResponseWriter, err error) {
 	var size *http.MaxBytesError
@@ -182,13 +252,19 @@ func (a *API) importUpload(w http.ResponseWriter, r *http.Request, action string
 	controller := http.NewResponseController(w)
 	_ = controller.SetReadDeadline(time.Now().Add(60 * time.Second))
 	_ = controller.SetWriteDeadline(time.Now().Add(305 * time.Second))
-	input, data, ok := readImportUpload(w, r)
+	input, spool, ok := a.readImportUpload(w, r)
 	if !ok {
 		return
 	}
+	keepSpool := false
+	defer func() {
+		if !keepSpool {
+			spool.remove()
+		}
+	}()
 	_ = controller.SetWriteDeadline(time.Now().Add(305 * time.Second))
 	if action == "plan" {
-		p, err := engine.PlanImport(r.Context(), input, data)
+		p, err := engine.PlanImport(r.Context(), input, spool)
 		if err != nil {
 			importHTTPError(w, err)
 			return
@@ -204,7 +280,7 @@ func (a *API) importUpload(w http.ResponseWriter, r *http.Request, action string
 		preview := input
 		preview.Confirm = nil
 		preview.ExpectedPlanSHA256 = ""
-		p, err := engine.PlanImport(core.WithPlanPreflight(r.Context()), preview, data)
+		p, err := engine.PlanImport(core.WithPlanPreflight(r.Context()), preview, spool)
 		if err != nil {
 			importHTTPError(w, err)
 			return
@@ -236,9 +312,10 @@ func (a *API) importUpload(w http.ResponseWriter, r *http.Request, action string
 	jobs.jobs[id] = job
 	jobs.mu.Unlock()
 	release = false
+	keepSpool = true
 	go func() {
-		defer func() { cancel(); <-jobs.slots }()
-		result, err := engine.ExecuteImport(ctx, input, data, func(p core.ImportProgress) { jobs.mu.Lock(); job.status.Progress = p; jobs.mu.Unlock() })
+		defer func() { cancel(); <-jobs.slots; spool.remove() }()
+		result, err := engine.ExecuteImport(ctx, input, spool, func(p core.ImportProgress) { jobs.mu.Lock(); job.status.Progress = p; jobs.mu.Unlock() })
 		if err != nil {
 			result = core.ImportResult{Outcome: "rejected", Reason: "database_error", Statements: []core.SQLStatementResult{}, Errors: []core.ImportIssue{}, Warnings: []string{}}
 			var p *core.Error

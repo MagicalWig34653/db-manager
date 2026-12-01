@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -52,7 +53,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	var apiOptions []httpapi.Option
+	apiOptions := []httpapi.Option{httpapi.WithImportSpoolDir(filepath.Join(cfg.DataDir, "import-spool"))}
 	stateConfig, err := serverstate.LoadConfig()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

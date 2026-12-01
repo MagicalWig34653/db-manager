@@ -2,6 +2,7 @@
 package database
 
 import (
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -10,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"hash"
 	"io"
 	"strconv"
 	"strings"
@@ -25,9 +27,11 @@ import (
 func invalidImport() error {
 	return public("invalid_import", "Importdatei, Optionen oder Grenzen sind ungültig.")
 }
-func normalizeImport(ctx context.Context, r *core.ImportRequest, data []byte) (string, error) {
-	if len(data) == 0 || len(data) > core.MaxImportBytes || r.MaxBytes < 0 || r.MaxBytes > core.MaxImportBytes || r.MaxRows < 0 || r.MaxRows > core.MaxImportRows || r.TimeoutMS < 0 || r.TimeoutMS > 300000 {
-		return "", invalidImport()
+
+// normalizeImportOptions validates the request limits and fills in defaults.
+func normalizeImportOptions(r *core.ImportRequest) error {
+	if r.MaxBytes < 0 || r.MaxBytes > core.MaxImportBytes || r.MaxRows < 0 || r.MaxRows > core.MaxImportRows || r.TimeoutMS < 0 || r.TimeoutMS > 300000 {
+		return invalidImport()
 	}
 	if r.MaxBytes == 0 {
 		r.MaxBytes = core.MaxImportBytes
@@ -39,72 +43,143 @@ func normalizeImport(ctx context.Context, r *core.ImportRequest, data []byte) (s
 		r.TimeoutMS = 60000
 	}
 	if r.Format != "sql" && r.Format != "csv" {
-		return "", invalidImport()
+		return invalidImport()
 	}
 	if r.Mode == "" {
 		r.Mode = "stop"
 	}
 	if r.Mode != "stop" && !(r.Format == "csv" && r.Mode == "skip") && !(r.Format == "sql" && r.Mode == "continue") {
-		return "", invalidImport()
+		return invalidImport()
 	}
 	switch r.Compression {
-	case "", "none":
-	case "gzip":
-		z, err := gzip.NewReader(bytes.NewReader(data))
-		if err != nil {
-			return "", invalidImport()
-		}
-		defer z.Close()
-		data, err = io.ReadAll(io.LimitReader(importContextReader{ctx: ctx, reader: z}, int64(r.MaxBytes)+1))
-		if err != nil {
-			if ctx.Err() != nil {
-				return "", ctx.Err()
-			}
-			return "", invalidImport()
-		}
+	case "", "none", "gzip":
 	default:
-		return "", invalidImport()
+		return invalidImport()
 	}
-	if len(data) > r.MaxBytes {
-		return "", public("import_too_large", "Entpackte Datei überschreitet die Bytegrenze.")
+	switch r.CSV.Charset {
+	case "", "utf-8", "iso-8859-1", "windows-1252":
+	default:
+		return invalidImport()
+	}
+	return nil
+}
+
+// importText is the decoded text of one import file, read as a stream. The file
+// is never held in memory as a whole: decompression, charset decoding, the size
+// limits and the content hash all run while the consumer reads.
+type importText struct {
+	br      *bufio.Reader
+	hash    hash.Hash
+	closers []io.Closer
+}
+
+func (t *importText) Close() {
+	for i := len(t.closers) - 1; i >= 0; i-- {
+		_ = t.closers[i].Close()
+	}
+}
+
+// sum is the SHA-256 of the decoded text; it is complete once the stream has been read to EOF.
+func (t *importText) sum() string { return hex.EncodeToString(t.hash.Sum(nil)) }
+
+// openImportText opens a source and layers gzip, charset decoding and the byte
+// limits over it. Invalid UTF-8 and NUL bytes are rejected by the consumers.
+func openImportText(ctx context.Context, r core.ImportRequest, src core.ImportSource) (*importText, error) {
+	raw, err := src.Open()
+	if err != nil {
+		return nil, invalidImport()
+	}
+	t := &importText{hash: sha256.New(), closers: []io.Closer{raw}}
+	var stream io.Reader = &importStreamReader{ctx: ctx, r: raw}
+	if r.Compression == "gzip" {
+		z, err := gzip.NewReader(stream)
+		if err != nil {
+			t.Close()
+			return nil, importStreamError(ctx, err)
+		}
+		t.closers = append(t.closers, z)
+		stream = &limitedImportReader{r: z, max: int64(r.MaxBytes), err: public("import_too_large", "Entpackte Datei überschreitet die Bytegrenze.")}
 	}
 	charset := r.CSV.Charset
 	if r.Format == "sql" {
 		charset = "utf-8"
 	}
-	var decoded io.Reader
 	switch charset {
-	case "", "utf-8":
 	case "iso-8859-1":
-		decoded = charmap.ISO8859_1.NewDecoder().Reader(bytes.NewReader(data))
+		stream = charmap.ISO8859_1.NewDecoder().Reader(stream)
 	case "windows-1252":
-		decoded = charmap.Windows1252.NewDecoder().Reader(bytes.NewReader(data))
-	default:
-		return "", invalidImport()
+		stream = charmap.Windows1252.NewDecoder().Reader(stream)
 	}
-	if decoded != nil {
-		var err error
-		data, err = io.ReadAll(io.LimitReader(importContextReader{ctx: ctx, reader: decoded}, int64(r.MaxBytes)+1))
-		if err != nil {
-			if ctx.Err() != nil {
-				return "", ctx.Err()
+	stream = &limitedImportReader{r: stream, max: int64(r.MaxBytes), err: public("import_too_large", "Dekodierte Datei überschreitet die Bytegrenze.")}
+	stream = &importStreamReader{ctx: ctx, r: stream}
+	stream = io.TeeReader(&bomReader{r: stream}, t.hash)
+	t.br = bufio.NewReaderSize(stream, 64<<10)
+	return t, nil
+}
+
+// probeImport validates the whole file once before any connection is made: it
+// must be non-empty, within the byte limits after decompression and decoding, and
+// free of invalid UTF-8 and NUL bytes. It reads in small chunks and keeps nothing.
+func probeImport(ctx context.Context, r core.ImportRequest, src core.ImportSource) error {
+	t, err := openImportText(ctx, r, src)
+	if err != nil {
+		return err
+	}
+	defer t.Close()
+	buf := make([]byte, 64<<10)
+	carry, total := 0, 0
+	for {
+		n, err := t.br.Read(buf[carry:])
+		total += n
+		chunk := buf[:carry+n]
+		end := len(chunk)
+		if err == nil {
+			// Hold back an incomplete trailing rune for the next chunk.
+			for back := 1; back <= utf8.UTFMax-1 && back <= len(chunk); back++ {
+				if utf8.RuneStart(chunk[len(chunk)-back]) {
+					if !utf8.FullRune(chunk[len(chunk)-back:]) {
+						end = len(chunk) - back
+					}
+					break
+				}
 			}
-			return "", invalidImport()
+		}
+		if !utf8.Valid(chunk[:end]) || bytes.IndexByte(chunk[:end], 0) >= 0 {
+			return invalidImport()
+		}
+		carry = copy(buf, chunk[end:])
+		if err == io.EOF {
+			if total == 0 {
+				return invalidImport()
+			}
+			return nil
+		}
+		if err != nil {
+			return err
 		}
 	}
-	if len(data) > r.MaxBytes {
-		return "", public("import_too_large", "Dekodierte Datei überschreitet die Bytegrenze.")
+}
+
+// readImportText reads a whole SQL file. SQL files are split and validated as a
+// whole before the first statement runs, so this path stays bounded by the byte
+// limit instead of streaming.
+func readImportText(ctx context.Context, r core.ImportRequest, src core.ImportSource) (string, error) {
+	t, err := openImportText(ctx, r, src)
+	if err != nil {
+		return "", err
 	}
-	if ctx.Err() != nil {
-		return "", ctx.Err()
+	defer t.Close()
+	data, err := io.ReadAll(t.br)
+	if err != nil {
+		return "", err
 	}
-	if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
+	if len(data) == 0 || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
 		return "", invalidImport()
 	}
 	// data is never modified after this point; share it instead of copying up to 64 MiB again.
-	text := unsafe.String(unsafe.SliceData(data), len(data))
-	return strings.TrimPrefix(text, "\ufeff"), nil
+	return unsafe.String(unsafe.SliceData(data), len(data)), nil
 }
+
 func emptyImportResult() core.ImportResult {
 	return core.ImportResult{Outcome: "rejected", Statements: []core.SQLStatementResult{}, Errors: []core.ImportIssue{}, Warnings: []string{}}
 }
@@ -149,33 +224,47 @@ func importColumns(d core.TableDescription, r core.ImportRequest) ([]core.TableC
 	}
 	return cols, prefix + qualifiedTable(r.Connection.Driver, d.Table) + " (" + strings.Join(names, ",") + ") VALUES (" + strings.Join(markers, ",") + ")", nil
 }
-func scanImportCSV(ctx context.Context, text string, r core.ImportRequest, cols []core.TableColumn, visit func(int, []core.Cell, bool) error) (core.ImportPlan, error) {
+
+// scanImportCSV reads the file as a stream, one record at a time, and returns the
+// plan together with the SHA-256 of the decoded text.
+func scanImportCSV(ctx context.Context, src core.ImportSource, r core.ImportRequest, cols []core.TableColumn, visit func(int, []core.Cell, bool) error) (core.ImportPlan, string, error) {
 	p := core.ImportPlan{Preview: [][]core.Cell{}, Errors: []core.ImportIssue{}}
-	reader, err := newCSVImportReader(text, r.CSV)
+	text, err := openImportText(ctx, r, src)
 	if err != nil {
-		return p, err
+		return p, "", err
+	}
+	defer text.Close()
+	reader, err := newCSVImportReader(text.br, r.CSV)
+	if err != nil {
+		return p, "", err
 	}
 	if r.CSV.Header {
 		header, err := reader.read(ctx)
-		if err != nil || len(header) != len(cols) {
-			return p, invalidImport()
+		if err != nil {
+			if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return p, "", invalidImport()
+			}
+			return p, "", err
+		}
+		if len(header) != len(cols) {
+			return p, "", invalidImport()
 		}
 	}
 	previewBytes := 0
 	for {
 		if ctx.Err() != nil {
-			return p, ctx.Err()
+			return p, "", ctx.Err()
 		}
 		record, err := reader.read(ctx)
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return p, err
+			return p, "", err
 		}
 		p.Rows++
 		if p.Rows > r.MaxRows {
-			return p, public("import_too_large", "CSV überschreitet die Zeilengrenze.")
+			return p, "", public("import_too_large", "CSV überschreitet die Zeilengrenze.")
 		}
 		cells := []core.Cell{}
 		valid := true
@@ -204,16 +293,16 @@ func scanImportCSV(ctx context.Context, text string, r core.ImportRequest, cols 
 		}
 		if visit != nil {
 			if err := visit(p.Rows, cells, valid); err != nil {
-				return p, err
+				return p, "", err
 			}
 		}
 	}
 	if p.Rows == 0 {
-		return p, invalidImport()
+		return p, "", invalidImport()
 	}
-	return p, nil
+	return p, text.sum(), nil
 }
-func makeImportPlan(ctx context.Context, q metadataQuerier, r core.ImportRequest, text string) (core.ImportPlan, []core.TableColumn, error) {
+func makeImportPlan(ctx context.Context, q metadataQuerier, r core.ImportRequest, src core.ImportSource) (core.ImportPlan, []core.TableColumn, error) {
 	if !validTableRef(r.Table) {
 		return core.ImportPlan{}, nil, invalidImport()
 	}
@@ -228,7 +317,7 @@ func makeImportPlan(ctx context.Context, q metadataQuerier, r core.ImportRequest
 	if err != nil {
 		return core.ImportPlan{}, nil, err
 	}
-	p, err := scanImportCSV(ctx, text, r, cols, nil)
+	p, fileHash, err := scanImportCSV(ctx, src, r, cols, nil)
 	if err != nil {
 		return p, nil, err
 	}
@@ -242,12 +331,12 @@ func makeImportPlan(ctx context.Context, q metadataQuerier, r core.ImportRequest
 		Request     core.ImportRequest
 		Description core.TableDescription
 		File        string
-	}{bound, d, importHash([]byte(text))})
+	}{bound, d, fileHash})
 	p.Plan, err = dbplan.NewPlan(r.Connection.Driver, []string{statement, "-- import-bindings-sha256: " + importHash(encoded)}, []string{"Nur direkte Zeilen; Trigger, Sequenzen und externe Effekte sind nicht allgemein rücknehmbar. Typprüfung ist konservativ; Constraints werden erst beim Schreiben geprüft."}, []string{d.Table.Schema + "." + d.Table.Name})
 	return p, cols, err
 }
 func importHash(data []byte) string { s := sha256.Sum256(data); return hex.EncodeToString(s[:]) }
-func (e *Engine) PlanImport(ctx context.Context, r core.ImportRequest, data []byte) (core.ImportPlan, error) {
+func (e *Engine) PlanImport(ctx context.Context, r core.ImportRequest, src core.ImportSource) (core.ImportPlan, error) {
 	if r.Format != "csv" || r.Confirm != nil || r.ExpectedPlanSHA256 != "" {
 		return core.ImportPlan{}, invalidImport()
 	}
@@ -259,8 +348,10 @@ func (e *Engine) PlanImport(ctx context.Context, r core.ImportRequest, data []by
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(r.TimeoutMS)*time.Millisecond)
 	defer cancel()
-	text, err := normalizeImport(ctx, &r, data)
-	if err != nil {
+	if err := normalizeImportOptions(&r); err != nil {
+		return core.ImportPlan{}, err
+	}
+	if err := probeImport(ctx, r, src); err != nil {
 		return core.ImportPlan{}, err
 	}
 	db, closeDB, err := e.open(ctx, r.Connection)
@@ -268,7 +359,7 @@ func (e *Engine) PlanImport(ctx context.Context, r core.ImportRequest, data []by
 		return core.ImportPlan{}, err
 	}
 	defer closeDB()
-	p, _, err := makeImportPlan(ctx, db, r, text)
+	p, _, err := makeImportPlan(ctx, db, r, src)
 	if err == nil && core.IsPlanPreflight(ctx) && e.plans.isConsumed("import:"+p.SHA256) {
 		// Execute pre-check: refuse a consumed plan synchronously, without releasing it.
 		return core.ImportPlan{}, public("plan_mismatch", "Importplan ist verbraucht (ein Ausführungsversuch hat begonnen). Neue Vorschau erforderlich.")
@@ -278,7 +369,7 @@ func (e *Engine) PlanImport(ctx context.Context, r core.ImportRequest, data []by
 	}
 	return p, err
 }
-func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, data []byte, progress func(core.ImportProgress)) (core.ImportResult, error) {
+func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, src core.ImportSource, progress func(core.ImportProgress)) (core.ImportResult, error) {
 	out := emptyImportResult()
 	if r.Confirm == nil || r.Confirm.Action != "import_"+r.Format {
 		return out, public("confirmation_mismatch", "Ausdrückliche Schreibzustimmung ist erforderlich.")
@@ -291,12 +382,18 @@ func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, data [
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(r.TimeoutMS)*time.Millisecond)
 	defer cancel()
-	text, err := normalizeImport(ctx, &r, data)
-	if err != nil {
+	if err := normalizeImportOptions(&r); err != nil {
 		return out, err
 	}
 	if r.Format == "sql" {
+		text, err := readImportText(ctx, r, src)
+		if err != nil {
+			return out, err
+		}
 		return e.importSQL(ctx, r, text, progress)
+	}
+	if err := probeImport(ctx, r, src); err != nil {
+		return out, err
 	}
 	db, closeDB, err := e.open(ctx, r.Connection)
 	if err != nil {
@@ -335,7 +432,7 @@ func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, data [
 			return out, safe(ctx, err)
 		}
 	}
-	p, cols, err := makeImportPlan(ctx, session, r, text)
+	p, cols, err := makeImportPlan(ctx, session, r, src)
 	if err != nil {
 		return out, err
 	}
@@ -361,7 +458,7 @@ func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, data [
 	}
 	// Recheck metadata while holding the write lock. PostgreSQL holds its relation
 	// lock from the first INSERT; savepoints preserve the transaction after conflicts.
-	_, err = scanImportCSV(ctx, text, r, cols, func(row int, cells []core.Cell, valid bool) error {
+	_, _, err = scanImportCSV(ctx, src, r, cols, func(row int, cells []core.Cell, valid bool) error {
 		out.Processed = row
 		defer func() {
 			if progress != nil {
@@ -472,18 +569,91 @@ func rollbackImport(s *mutationSession) error {
 	return err
 }
 
-// importContextReader makes decompression responsive to cancellation without
-// adding an unbounded allocation or background goroutine.
-type importContextReader struct {
-	ctx    context.Context
-	reader io.Reader
+// importStreamReader makes every read responsive to cancellation and maps failures
+// of the underlying stages (corrupt gzip, unreadable file) to the public import
+// error. Public errors, such as the size limits, pass through.
+type importStreamReader struct {
+	ctx context.Context
+	r   io.Reader
 }
 
-func (r importContextReader) Read(p []byte) (int, error) {
+func (r *importStreamReader) Read(p []byte) (int, error) {
 	if err := r.ctx.Err(); err != nil {
 		return 0, err
 	}
-	return r.reader.Read(p)
+	n, err := r.r.Read(p)
+	if err != nil && err != io.EOF {
+		err = importStreamError(r.ctx, err)
+	}
+	return n, err
+}
+
+func importStreamError(ctx context.Context, err error) error {
+	var public *core.Error
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.As(err, &public):
+		return err
+	}
+	return invalidImport()
+}
+
+// limitedImportReader fails with err as soon as the stream holds more than max
+// bytes; unlike io.LimitReader it distinguishes "exactly max" from "too long".
+type limitedImportReader struct {
+	r   io.Reader
+	max int64
+	n   int64
+	err error
+}
+
+func (l *limitedImportReader) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if l.n >= l.max {
+		var one [1]byte
+		n, err := l.r.Read(one[:])
+		if n > 0 {
+			return 0, l.err
+		}
+		return 0, err
+	}
+	if remaining := l.max - l.n; int64(len(p)) > remaining {
+		p = p[:remaining]
+	}
+	n, err := l.r.Read(p)
+	l.n += int64(n)
+	return n, err
+}
+
+// bomReader drops a leading UTF-8 byte order mark.
+type bomReader struct {
+	r       io.Reader
+	started bool
+	head    []byte
+}
+
+func (b *bomReader) Read(p []byte) (int, error) {
+	if !b.started {
+		b.started = true
+		var buf [3]byte
+		n, err := io.ReadFull(b.r, buf[:])
+		if n == 3 && buf == [3]byte{0xEF, 0xBB, 0xBF} {
+			n = 0
+		}
+		b.head = append(b.head, buf[:n]...)
+		if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+			return 0, err
+		}
+	}
+	if len(b.head) > 0 {
+		n := copy(p, b.head)
+		b.head = b.head[n:]
+		return n, nil
+	}
+	return b.r.Read(p)
 }
 
 func checkImportPostgres(ctx context.Context, q metadataQuerier, c core.Connection, d core.TableDescription) error {

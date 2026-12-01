@@ -85,8 +85,11 @@ Schließsperre der Schreibdialoge, SQL-Abschlusslexer, Katalog-Texte, Import-Upl
 - **B1-Fix ungeprüft:** Das Welle-4-Re-Review fand, dass ein bestätigter CSV-Import über HTTP wiederholbar war. Der Autorenfix `9f73efa`
   (Plan wird bei der Vorabprüfung nicht mehr freigeschaltet, PostgreSQL-Abbruch einheitlich `rejected`) ist auf `main`, wurde aber nicht
   erneut unabhängig geprüft. ADR-W-P12 bleibt deshalb „Vorschlag“.
-- **N1 Importspeicher:** Ausführung etwa 500 MiB bei zwei Slots (Plan etwa 320 MiB); kein Streaming; Containerlimit mindestens 1 GiB empfohlen,
-  im Repo ist keines gesetzt.
+- **N1 Importspeicher (CSV erledigt, 02.12.2026):** CSV-Import streamt (Upload in Zwischendatei unter `DBM_DATA_DIR/import-spool`,
+  Entpackung/Zeichensatz/CSV als Strom); Heap-Zuwachs gemessen 2 bis 3 MiB bei 45-MiB-CSV, Limit 16 MiB je Import
+  (`TestSQLiteImportLargeCSVStaysWithinMemoryBudget`, `TestImportHTTPLargeCSVStaysWithinMemoryBudget`; vorher 130 MiB). **Offen:**
+  der SQL-Import liest die Datei weiter vollständig (gemessen etwa 122 MiB bei 42 MiB); dafür bleibt ein Containerlimit von mindestens
+  1 GiB empfohlen, im Repo ist keines gesetzt. Zwischendatei braucht bis 128 MiB freien Platz im Datenvolume.
 - **Einmal-Plan-Ledger** nur für CSV-Import und Mehrzeilen-Kopieren, nur im Speicher, 1 h und 4096 Einträge; nach Neustart und über Instanzen wirkungslos.
   Alle anderen Planfunktionen (Struktur, Konten, Programme, Indizes, Suche/Ersetzen, Wartung, Partitionen) sind ohne Einmal-Plan.
 - **SQL-Import ohne Plan by design** (Dumps sind nicht planbar). Schutz: Klassenzählungs-Warnung und ausdrückliche Bestätigung in der Oberfläche.

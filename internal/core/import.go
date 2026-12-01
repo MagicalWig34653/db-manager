@@ -2,7 +2,9 @@
 package core
 
 import (
+	"bytes"
 	"context"
+	"io"
 
 	"github.com/MagicalWig34653/db-manager/internal/dbplan"
 )
@@ -64,7 +66,24 @@ type ImportResult struct {
 	Warnings        []string             `json:"warnings"`
 	Reason          string               `json:"reason,omitempty"`
 }
+
+// ImportSource is a replayable import file. Every Open starts at byte 0, so the
+// engine can plan, confirm and execute from one upload without holding the file
+// in memory.
+type ImportSource interface {
+	Open() (io.ReadCloser, error)
+}
+
+type bytesImportSource []byte
+
+func (b bytesImportSource) Open() (io.ReadCloser, error) {
+	return io.NopCloser(bytes.NewReader(b)), nil
+}
+
+// ImportBytes wraps an in-memory file as an ImportSource.
+func ImportBytes(data []byte) ImportSource { return bytesImportSource(data) }
+
 type ImportEngine interface {
-	PlanImport(context.Context, ImportRequest, []byte) (ImportPlan, error)
-	ExecuteImport(context.Context, ImportRequest, []byte, func(ImportProgress)) (ImportResult, error)
+	PlanImport(context.Context, ImportRequest, ImportSource) (ImportPlan, error)
+	ExecuteImport(context.Context, ImportRequest, ImportSource, func(ImportProgress)) (ImportResult, error)
 }

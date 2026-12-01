@@ -104,15 +104,15 @@ func TestReviewA_CSVImportReplayRefused(t *testing.T) {
 		defer dropIf(t, s, "rva_replay")
 		r := core.ImportRequest{Connection: s.c, Format: "csv", Table: core.TableRef{Name: "rva_replay"}, CSV: core.CSVImportOptions{Columns: []string{"id", "value"}}}
 		file := []byte("1,a\n2,b\n")
-		p, err := s.e.PlanImport(context.Background(), r, file)
+		p, err := s.e.PlanImport(context.Background(), r, core.ImportBytes(file))
 		if err != nil {
 			t.Fatal(err)
 		}
 		c := importConfirm(r, p)
-		if got, err := s.e.ExecuteImport(context.Background(), c, file, nil); err != nil || got.Outcome != "completed" {
+		if got, err := s.e.ExecuteImport(context.Background(), c, core.ImportBytes(file), nil); err != nil || got.Outcome != "completed" {
 			t.Fatalf("first run: %#v %v", got, err)
 		}
-		if _, err := s.e.ExecuteImport(context.Background(), c, file, nil); err == nil || !strings.Contains(err.Error(), "verbraucht") {
+		if _, err := s.e.ExecuteImport(context.Background(), c, core.ImportBytes(file), nil); err == nil || !strings.Contains(err.Error(), "verbraucht") {
 			t.Fatalf("replay must be refused as consumed plan, got %v", err)
 		}
 		if n := scalar(t, s, "SELECT COUNT(*) FROM rva_replay"); n != "2" {
@@ -197,7 +197,7 @@ func TestReviewA_GzipBomb(t *testing.T) {
 	for _, format := range []string{"sql", "csv"} {
 		r := core.ImportRequest{Connection: sqliteConnection(), Format: format, Compression: "gzip", Table: core.TableRef{Name: "x"}, CSV: core.CSVImportOptions{Columns: []string{"a"}}, Confirm: &dbplan.Confirmation{Action: "import_" + format}}
 		start := time.Now()
-		_, err := e.ExecuteImport(context.Background(), r, buf.Bytes(), nil)
+		_, err := e.ExecuteImport(context.Background(), r, core.ImportBytes(buf.Bytes()), nil)
 		if err == nil || !strings.Contains(err.Error(), "Bytegrenze") && !strings.Contains(err.Error(), "grenz") {
 			t.Fatalf("%s bomb: %v", format, err)
 		}
@@ -206,10 +206,10 @@ func TestReviewA_GzipBomb(t *testing.T) {
 		}
 	}
 	// Truncated/corrupt gzip and a gzip stream declared as plain text.
-	if _, err := e.ExecuteImport(context.Background(), core.ImportRequest{Connection: sqliteConnection(), Format: "sql", Compression: "gzip", Confirm: &dbplan.Confirmation{Action: "import_sql"}}, buf.Bytes()[:100], nil); err == nil {
+	if _, err := e.ExecuteImport(context.Background(), core.ImportRequest{Connection: sqliteConnection(), Format: "sql", Compression: "gzip", Confirm: &dbplan.Confirmation{Action: "import_sql"}}, core.ImportBytes(buf.Bytes()[:100]), nil); err == nil {
 		t.Fatal("truncated gzip accepted")
 	}
-	if _, err := e.ExecuteImport(context.Background(), core.ImportRequest{Connection: sqliteConnection(), Format: "sql", Confirm: &dbplan.Confirmation{Action: "import_sql"}}, buf.Bytes(), nil); err == nil {
+	if _, err := e.ExecuteImport(context.Background(), core.ImportRequest{Connection: sqliteConnection(), Format: "sql", Confirm: &dbplan.Confirmation{Action: "import_sql"}}, core.ImportBytes(buf.Bytes()), nil); err == nil {
 		t.Fatal("gzip bytes accepted as plain SQL")
 	}
 }
@@ -224,7 +224,7 @@ func TestReviewA_GzipMultiMemberBounded(t *testing.T) {
 		_ = z.Close()
 	}
 	e := testEngine(t)
-	_, err := e.ExecuteImport(context.Background(), core.ImportRequest{Connection: sqliteConnection(), Format: "sql", Compression: "gzip", Confirm: &dbplan.Confirmation{Action: "import_sql"}}, buf.Bytes(), nil)
+	_, err := e.ExecuteImport(context.Background(), core.ImportRequest{Connection: sqliteConnection(), Format: "sql", Compression: "gzip", Confirm: &dbplan.Confirmation{Action: "import_sql"}}, core.ImportBytes(buf.Bytes()), nil)
 	if err == nil {
 		t.Fatal("1.2 GiB multi-member expansion accepted")
 	}
@@ -236,7 +236,7 @@ func TestReviewA_CSVHostileInputs(t *testing.T) {
 	execute(t, e, c, "CREATE TABLE rva_csv (id INTEGER, value TEXT)")
 	base := core.ImportRequest{Connection: c, Format: "csv", Table: core.TableRef{Name: "rva_csv"}, CSV: core.CSVImportOptions{Columns: []string{"id", "value"}}}
 	plan := func(r core.ImportRequest, file []byte) (core.ImportPlan, error) {
-		return e.PlanImport(context.Background(), r, file)
+		return e.PlanImport(context.Background(), r, core.ImportBytes(file))
 	}
 	bad := map[string][]byte{
 		"nul":              []byte("1,a\x00b\n"),
@@ -294,7 +294,7 @@ func TestReviewA_CSVHostileInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := e.ExecuteImport(context.Background(), importConfirm(base, p), []byte(payload), nil); err != nil || got.Inserted != 1 {
+	if got, err := e.ExecuteImport(context.Background(), importConfirm(base, p), core.ImportBytes([]byte(payload)), nil); err != nil || got.Inserted != 1 {
 		t.Fatalf("%+v %v", got, err)
 	}
 	if scalar(t, reviewSystem{"sqlite", c, e}, "SELECT value FROM rva_csv") != "x'); DROP TABLE rva_csv;--" {
@@ -310,7 +310,7 @@ func TestReviewA_CharsetExpansionBound(t *testing.T) {
 	execute(t, e, c, "CREATE TABLE rva_cs (v TEXT)")
 	big := bytes.Repeat([]byte{0xe9}, 40<<20) // 40 MiB latin-1 -> 80 MiB UTF-8
 	r := core.ImportRequest{Connection: c, Format: "csv", Table: core.TableRef{Name: "rva_cs"}, CSV: core.CSVImportOptions{Columns: []string{"v"}, Charset: "iso-8859-1"}}
-	if _, err := e.PlanImport(context.Background(), r, big); err == nil {
+	if _, err := e.PlanImport(context.Background(), r, core.ImportBytes(big)); err == nil {
 		t.Fatal("decoded expansion beyond 64 MiB accepted")
 	}
 }
@@ -338,7 +338,7 @@ func TestReviewA_SQLiteSQLGating(t *testing.T) {
 	}
 	for name, stmt := range cases {
 		r := core.ImportRequest{Connection: c, Format: "sql", Confirm: &dbplan.Confirmation{Action: "import_sql"}}
-		got, err := e.ExecuteImport(context.Background(), r, []byte(stmt+";INSERT INTO rva_g VALUES(1)"), nil)
+		got, err := e.ExecuteImport(context.Background(), r, core.ImportBytes([]byte(stmt+";INSERT INTO rva_g VALUES(1)")), nil)
 		codes := []string{}
 		for _, st := range got.Statements {
 			codes = append(codes, st.Outcome+"/"+st.ErrorCode)
@@ -368,7 +368,7 @@ func TestReviewA_NoSecretsInErrors(t *testing.T) {
 				{Connection: bad, Format: "sql", Confirm: &dbplan.Confirmation{Action: "import_sql"}},
 				{Connection: bad, Format: "csv", Table: core.TableRef{Name: "t"}, CSV: core.CSVImportOptions{Columns: []string{"a"}}, Confirm: &dbplan.Confirmation{Action: "import_csv"}, ExpectedPlanSHA256: strings.Repeat("0", 64)},
 			} {
-				got, err := s.e.ExecuteImport(context.Background(), r, []byte("SELECT 1"), nil)
+				got, err := s.e.ExecuteImport(context.Background(), r, core.ImportBytes([]byte("SELECT 1")), nil)
 				blob := fmt.Sprintf("%v %+v", err, got)
 				if strings.Contains(blob, "SeCrEtPassw0rd") || strings.Contains(blob, "localhost") || strings.Contains(strings.ToLower(blob), "access denied") {
 					t.Errorf("leak: %s", blob)
@@ -376,7 +376,7 @@ func TestReviewA_NoSecretsInErrors(t *testing.T) {
 			}
 			// Failing statements expose codes only.
 			r := core.ImportRequest{Connection: s.c, Format: "sql", Mode: "continue", Confirm: &dbplan.Confirmation{Action: "import_sql"}}
-			got, err := s.e.ExecuteImport(context.Background(), r, []byte("INSERT INTO rva_missing_table_zz VALUES(1);SELECT 1"), nil)
+			got, err := s.e.ExecuteImport(context.Background(), r, core.ImportBytes([]byte("INSERT INTO rva_missing_table_zz VALUES(1);SELECT 1")), nil)
 			blob := fmt.Sprintf("%v %+v", err, got)
 			if strings.Contains(blob, "rva_missing_table_zz") || strings.Contains(blob, "probe") {
 				t.Errorf("raw server text in result: %s", blob)
@@ -392,7 +392,7 @@ func TestReviewA_SQLImportPartialStateHonesty(t *testing.T) {
 		defer dropIf(t, s, "rva_p1", "rva_p2")
 		file := "CREATE TABLE rva_p1(id INTEGER PRIMARY KEY);BEGIN;INSERT INTO rva_p1 VALUES(1);CREATE TABLE rva_p2(id INTEGER);INSERT INTO rva_p1 VALUES(1);COMMIT"
 		r := core.ImportRequest{Connection: s.c, Format: "sql", Confirm: &dbplan.Confirmation{Action: "import_sql"}}
-		got, err := s.e.ExecuteImport(context.Background(), r, []byte(file), nil)
+		got, err := s.e.ExecuteImport(context.Background(), r, core.ImportBytes([]byte(file)), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -426,7 +426,7 @@ func TestReviewA_SQLImportTimeout(t *testing.T) {
 		defer dropIf(t, s, "rva_t")
 		r := core.ImportRequest{Connection: s.c, Format: "sql", TimeoutMS: 1500, Confirm: &dbplan.Confirmation{Action: "import_sql"}}
 		start := time.Now()
-		got, err := s.e.ExecuteImport(context.Background(), r, []byte(sleep+";INSERT INTO rva_t VALUES(1)"), nil)
+		got, err := s.e.ExecuteImport(context.Background(), r, core.ImportBytes([]byte(sleep+";INSERT INTO rva_t VALUES(1)")), nil)
 		el := time.Since(start)
 		t.Logf("elapsed=%v err=%v outcome=%s", el, err, got.Outcome)
 		if el > 8*time.Second {
@@ -453,13 +453,13 @@ func TestReviewA_CSVImportCancelMidway(t *testing.T) {
 		}
 		r := core.ImportRequest{Connection: s.c, Format: "csv", Table: core.TableRef{Name: "rva_c"}, CSV: core.CSVImportOptions{Columns: []string{"id", "v"}}}
 		file := []byte(b.String())
-		p, err := s.e.PlanImport(context.Background(), r, file)
+		p, err := s.e.PlanImport(context.Background(), r, core.ImportBytes(file))
 		if err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		n := 0
-		got, err := s.e.ExecuteImport(ctx, importConfirm(r, p), file, func(pr core.ImportProgress) {
+		got, err := s.e.ExecuteImport(ctx, importConfirm(r, p), core.ImportBytes(file), func(pr core.ImportProgress) {
 			n++
 			if pr.Processed >= 500 {
 				cancel()
@@ -484,14 +484,14 @@ func TestReviewA_CSVPlanConfirmStrict(t *testing.T) {
 		defer dropIf(t, s, "rva_s")
 		r := core.ImportRequest{Connection: s.c, Format: "csv", Table: core.TableRef{Name: "rva_s"}, CSV: core.CSVImportOptions{Columns: []string{"id", "v"}}}
 		file := []byte("1,a\n")
-		p, err := s.e.PlanImport(context.Background(), r, file)
+		p, err := s.e.PlanImport(context.Background(), r, core.ImportBytes(file))
 		if err != nil {
 			t.Fatal(err)
 		}
 		try := func(name string, mut func(*core.ImportRequest), data []byte) {
 			x := importConfirm(r, p)
 			mut(&x)
-			if got, err := s.e.ExecuteImport(context.Background(), x, data, nil); err == nil && got.Outcome == "completed" {
+			if got, err := s.e.ExecuteImport(context.Background(), x, core.ImportBytes(data), nil); err == nil && got.Outcome == "completed" {
 				t.Errorf("%s accepted", name)
 			}
 		}
@@ -510,12 +510,12 @@ func TestReviewA_CSVPlanConfirmStrict(t *testing.T) {
 		}
 		// Plan request must not carry confirmation.
 		x := importConfirm(r, p)
-		if _, err := s.e.PlanImport(context.Background(), x, file); err == nil {
+		if _, err := s.e.PlanImport(context.Background(), x, core.ImportBytes(file)); err == nil {
 			t.Error("plan with confirmation accepted")
 		}
 		// Schema drift between plan and execute.
 		execute(t, s.e, s.c, "ALTER TABLE rva_s ADD COLUMN extra INTEGER")
-		if got, err := s.e.ExecuteImport(context.Background(), importConfirm(r, p), file, nil); err == nil && got.Outcome == "completed" {
+		if got, err := s.e.ExecuteImport(context.Background(), importConfirm(r, p), core.ImportBytes(file), nil); err == nil && got.Outcome == "completed" {
 			t.Error("schema drift accepted")
 		}
 	})
@@ -534,7 +534,7 @@ func TestReviewA_CSVTargetRestrictions(t *testing.T) {
 			"system-schema": {Connection: s.c, Format: "csv", Table: core.TableRef{Schema: "information_schema", Name: "tables"}, CSV: core.CSVImportOptions{Columns: []string{"x"}}},
 			"sqlite-master": {Connection: s.c, Format: "csv", Table: core.TableRef{Name: "sqlite_master"}, CSV: core.CSVImportOptions{Columns: []string{"name"}}},
 		} {
-			if p, err := s.e.PlanImport(context.Background(), r, []byte("1,a\n")); err == nil {
+			if p, err := s.e.PlanImport(context.Background(), r, core.ImportBytes([]byte("1,a\n"))); err == nil {
 				t.Errorf("%s planned: %+v", name, p.Statements)
 			}
 		}
@@ -890,7 +890,7 @@ func TestReviewA_SQLImportStatesArbitrarySQLAndClasses(t *testing.T) {
 	execute(t, e, c, "CREATE TABLE rva_d (id INTEGER)")
 	execute(t, e, c, "INSERT INTO rva_d VALUES (1),(2)")
 	r := core.ImportRequest{Connection: c, Format: "sql", Confirm: &dbplan.Confirmation{Action: "import_sql"}}
-	got, err := e.ExecuteImport(context.Background(), r, []byte("DELETE FROM rva_d;UPDATE rva_d SET id=1;DROP TABLE rva_d;CREATE TABLE rva_e(x INTEGER)"), nil)
+	got, err := e.ExecuteImport(context.Background(), r, core.ImportBytes([]byte("DELETE FROM rva_d;UPDATE rva_d SET id=1;DROP TABLE rva_d;CREATE TABLE rva_e(x INTEGER)")), nil)
 	if err != nil || len(got.Warnings) == 0 {
 		t.Fatalf("%v %#v", err, got)
 	}
@@ -913,7 +913,7 @@ func TestReviewA_PlanRefusesConfirmAndHash(t *testing.T) {
 	withHash := base
 	withHash.ExpectedPlanSHA256 = strings.Repeat("a", 64)
 	for _, r := range []core.ImportRequest{withConfirm, withHash} {
-		if _, err := e.PlanImport(context.Background(), r, []byte("1\n")); err == nil {
+		if _, err := e.PlanImport(context.Background(), r, core.ImportBytes([]byte("1\n"))); err == nil {
 			t.Fatal("plan with confirm/hash must be refused")
 		}
 	}
@@ -926,11 +926,11 @@ func TestReviewA_NewPreviewRearmsPlan(t *testing.T) {
 	execute(t, e, c, "CREATE TABLE rva_ra (id INTEGER)")
 	r := core.ImportRequest{Connection: c, Format: "csv", Table: core.TableRef{Name: "rva_ra"}, CSV: core.CSVImportOptions{Columns: []string{"id"}}}
 	for i := 0; i < 2; i++ {
-		p, err := e.PlanImport(context.Background(), r, []byte("1\n"))
+		p, err := e.PlanImport(context.Background(), r, core.ImportBytes([]byte("1\n")))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, err := e.ExecuteImport(context.Background(), importConfirm(r, p), []byte("1\n"), nil); err != nil || got.Outcome != "completed" {
+		if got, err := e.ExecuteImport(context.Background(), importConfirm(r, p), core.ImportBytes([]byte("1\n")), nil); err != nil || got.Outcome != "completed" {
 			t.Fatalf("run %d: %#v %v", i, got, err)
 		}
 	}

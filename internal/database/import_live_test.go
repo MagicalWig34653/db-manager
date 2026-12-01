@@ -35,7 +35,7 @@ func TestLiveImport(t *testing.T) {
 			ctx := context.Background()
 			r := core.ImportRequest{Connection: c, Format: "sql", Confirm: &dbplan.Confirmation{Action: "import_sql"}}
 			// Both a foreign synthetic dump and the real W-P11 same-dialect output.
-			got, err := e.ExecuteImport(ctx, r, []byte("CREATE TABLE p12_sql(id INTEGER PRIMARY KEY,value VARCHAR(100));INSERT INTO p12_sql VALUES(1,'foreign');INSERT INTO missing_secret VALUES(1);INSERT INTO p12_sql VALUES(2,'not-run')"), nil)
+			got, err := e.ExecuteImport(ctx, r, core.ImportBytes([]byte("CREATE TABLE p12_sql(id INTEGER PRIMARY KEY,value VARCHAR(100));INSERT INTO p12_sql VALUES(1,'foreign');INSERT INTO missing_secret VALUES(1);INSERT INTO p12_sql VALUES(2,'not-run')")), nil)
 			if err != nil || got.Statements[1].Outcome != "completed" || got.Statements[3].Outcome != "not_executed" {
 				t.Fatalf("SQL %#v %v", got, err)
 			}
@@ -48,7 +48,7 @@ func TestLiveImport(t *testing.T) {
 				t.Fatal(err)
 			}
 			execute(t, e, c, "DROP TABLE p12_sql")
-			got, err = e.ExecuteImport(ctx, r, dump.Bytes(), nil)
+			got, err = e.ExecuteImport(ctx, r, core.ImportBytes(dump.Bytes()), nil)
 			if err != nil || got.Outcome != "completed" {
 				t.Fatalf("export restore %#v %v", got, err)
 			}
@@ -61,7 +61,7 @@ func TestLiveImport(t *testing.T) {
 				routine = "CREATE FUNCTION p12_fn() RETURNS void LANGUAGE plpgsql AS $body$ BEGIN INSERT INTO p12_sql VALUES(2,'routine'); END $body$; SELECT p12_fn();"
 				sleep = "SELECT pg_sleep(5)"
 			}
-			got, err = e.ExecuteImport(ctx, r, []byte(routine), nil)
+			got, err = e.ExecuteImport(ctx, r, core.ImportBytes([]byte(routine)), nil)
 			if err != nil || got.Outcome != "completed" {
 				t.Fatalf("routine %#v %v", got, err)
 			}
@@ -70,7 +70,7 @@ func TestLiveImport(t *testing.T) {
 			}
 			timed := r
 			timed.TimeoutMS = 30
-			got, err = e.ExecuteImport(ctx, timed, []byte(sleep+";INSERT INTO p12_sql VALUES(3,'canceled')"), nil)
+			got, err = e.ExecuteImport(ctx, timed, core.ImportBytes([]byte(sleep+";INSERT INTO p12_sql VALUES(3,'canceled')")), nil)
 			if err != nil || got.Statements[0].ErrorCode != "query_canceled" || got.Statements[1].Outcome != "not_executed" {
 				t.Fatalf("timeout %#v %v", got, err)
 			}
@@ -81,11 +81,11 @@ func TestLiveImport(t *testing.T) {
 			csv := importRequest(c)
 			csv.Mode = "skip"
 			file := []byte("1,conflict\n4,new\n5,new")
-			p, err := e.PlanImport(ctx, csv, file)
+			p, err := e.PlanImport(ctx, csv, core.ImportBytes(file))
 			if err != nil {
 				t.Fatal(err)
 			}
-			result, err := e.ExecuteImport(ctx, importConfirm(csv, p), file, nil)
+			result, err := e.ExecuteImport(ctx, importConfirm(csv, p), core.ImportBytes(file), nil)
 			if err != nil || result.Outcome != "completed" || result.Skipped != 1 || result.Inserted != 2 {
 				t.Fatalf("savepoints %#v %v", result, err)
 			}
@@ -105,11 +105,11 @@ func TestLiveImport(t *testing.T) {
 			restricted := csv
 			restricted.Connection.Username = "p12_reader"
 			restricted.Connection.Password = "public-import-fixture"
-			p, err = e.PlanImport(ctx, restricted, []byte("6,forbidden"))
+			p, err = e.PlanImport(ctx, restricted, core.ImportBytes([]byte("6,forbidden")))
 			if err != nil {
 				t.Fatal("reader preview", err)
 			}
-			denied, err := e.ExecuteImport(ctx, importConfirm(restricted, p), []byte("6,forbidden"), nil)
+			denied, err := e.ExecuteImport(ctx, importConfirm(restricted, p), core.ImportBytes([]byte("6,forbidden")), nil)
 			if err == nil && denied.Inserted != 0 {
 				t.Fatal("read-only role inserted")
 			}
@@ -120,7 +120,7 @@ func TestLiveImport(t *testing.T) {
 				execute(t, e, c, "CREATE TABLE p12_nontransactional(id INTEGER,value TEXT) ENGINE=MyISAM")
 				unsupported := csv
 				unsupported.Table.Name = "p12_nontransactional"
-				if _, err = e.PlanImport(ctx, unsupported, []byte("1,unsafe")); err == nil {
+				if _, err = e.PlanImport(ctx, unsupported, core.ImportBytes([]byte("1,unsafe"))); err == nil {
 					t.Fatal("MyISAM accepted")
 				}
 			}
