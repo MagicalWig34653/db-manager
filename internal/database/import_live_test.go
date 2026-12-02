@@ -127,3 +127,59 @@ func TestLiveImport(t *testing.T) {
 		})
 	}
 }
+
+// The streaming bound holds against real servers as well: a ~45 MiB CSV (100000
+// rows, one savepoint and insert per row) is planned and executed on MySQL,
+// MariaDB and PostgreSQL within the documented heap budget.
+func TestLargeImportLiveMemoryBudget(t *testing.T) {
+	for _, system := range []struct{ name, driver, env string }{{"mysql", "mysql", "DBM_TEST_MYSQL_PORT"}, {"maria", "mysql", "DBM_TEST_MARIA_PORT"}, {"postgres", "postgres", "DBM_TEST_POSTGRES_PORT"}} {
+		t.Run(system.name, func(t *testing.T) {
+			raw := os.Getenv(system.env)
+			if raw == "" {
+				t.Skip("disposable fixture port required")
+			}
+			port, err := strconv.Atoi(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e, err := New(t.TempDir(), nil, WithCAFile(os.Getenv("DBM_TEST_CA_FILE")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := core.Connection{Driver: system.driver, Host: "localhost", Port: port, Database: "probe", Username: "root", Password: os.Getenv("DBM_TEST_PASSWORD"), TLSMode: "verify-full"}
+			if c.Driver == "postgres" {
+				c.Username = "postgres"
+			}
+			ctx := context.Background()
+			dropTable(t, e, c, "p12_rows")
+			execute(t, e, c, `CREATE TABLE p12_rows (id INTEGER PRIMARY KEY, value TEXT)`)
+			defer dropTable(t, e, c, "p12_rows")
+			file := generatedCSV{rows: 100000, cell: 470}
+			r := importRequest(c)
+			r.CSV.Header = true
+			r.TimeoutMS = 300000
+			var got core.ImportResult
+			growth := measureHeapGrowth(func() {
+				p, err := e.PlanImport(ctx, r, file)
+				if err != nil || p.Rows != 100000 || p.ValidRows != 100000 {
+					t.Errorf("plan rows=%d valid=%d err=%v", p.Rows, p.ValidRows, err)
+					return
+				}
+				got, err = e.ExecuteImport(ctx, importConfirm(r, p), file, nil)
+				if err != nil {
+					t.Errorf("execute: %v", err)
+				}
+			})
+			if got.Outcome != "completed" || got.Inserted != 100000 {
+				t.Fatalf("import %#v", got)
+			}
+			t.Logf("%s: file %d MiB, peak heap growth %d MiB (budget %d MiB)", system.name, file.size()>>20, growth>>20, importMemoryBudget>>20)
+			if growth > importMemoryBudget {
+				t.Fatalf("heap grew by %d MiB, budget %d MiB", growth>>20, importMemoryBudget>>20)
+			}
+			if n := execute(t, e, c, "SELECT count(*) FROM p12_rows").Results[0].Rows[0][0].Value; n != "100000" {
+				t.Fatalf("rows %s", n)
+			}
+		})
+	}
+}
