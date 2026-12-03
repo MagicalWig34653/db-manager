@@ -1,5 +1,13 @@
 # Tatsächlicher Projektstand
 
+## Einmal-Plan-Ledger persistent und instanzübergreifend (03.12.2026)
+
+Bestätigte CSV-Import- und Kopierpläne bleiben nach Neustart und auf anderen Instanzen verbraucht
+([ADR-0009](decisions/ADR-0009-einmal-plan-ledger.md), [Handoff](handoffs/PLAN-LEDGER.md)). Ohne Serverzustand:
+`DBM_DATA_DIR/.plan-ledger.sqlite`; mit Serverzustand: MariaDB-Tabelle `plan_ledger` (Migration 3, `state-migrate` nötig).
+Nicht erreichbarer Ledger: Ausführung wird abgelehnt. Geprüft: `go test -race ./...`, Live-Tests gegen MariaDB
+(`scripts/test-config-store.py`), Zwei-Prozess-Test und HTTP-Test über zwei Instanzen und Neustart. Kein unabhängiges Review.
+
 ## Swift-Treiberspike: swift-nio-ssl 2.37.8 (27.11.2026)
 
 `spikes/drivers/swift/Package.resolved` pinnt swift-nio-ssl auf `2.37.8` (vorher `2.37.5`); der vendorte
@@ -90,7 +98,8 @@ Schließsperre der Schreibdialoge, SQL-Abschlusslexer, Katalog-Texte, Import-Upl
   (`TestSQLiteImportLargeCSVStaysWithinMemoryBudget`, `TestImportHTTPLargeCSVStaysWithinMemoryBudget`; vorher 130 MiB). **Offen:**
   der SQL-Import liest die Datei weiter vollständig (gemessen etwa 122 MiB bei 42 MiB); dafür bleibt ein Containerlimit von mindestens
   1 GiB empfohlen, im Repo ist keines gesetzt. Zwischendatei braucht bis 128 MiB freien Platz im Datenvolume.
-- **Einmal-Plan-Ledger** nur für CSV-Import und Mehrzeilen-Kopieren, nur im Speicher, 1 h und 4096 Einträge; nach Neustart und über Instanzen wirkungslos.
+- **Einmal-Plan-Ledger** nur für CSV-Import und Mehrzeilen-Kopieren, 1 h je Hash. Seit 03.12.2026 dauerhaft: Datei im Datenvolume
+  (Neustart, mehrere Prozesse), mit Serverzustand Tabelle `plan_ledger` für alle Replikate ([ADR-0009](decisions/ADR-0009-einmal-plan-ledger.md)).
   Alle anderen Planfunktionen (Struktur, Konten, Programme, Indizes, Suche/Ersetzen, Wartung, Partitionen) sind ohne Einmal-Plan.
 - **SQL-Import ohne Plan by design** (Dumps sind nicht planbar). Schutz: Klassenzählungs-Warnung und ausdrückliche Bestätigung in der Oberfläche.
 - **MySQL/MariaDB im Browser:** Echtläufe Browser→Backend für Import, Mehrzeilenaktionen, Exportformate und Partitionen laufen nur gegen SQLite und

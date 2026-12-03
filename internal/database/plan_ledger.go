@@ -2,66 +2,127 @@
 package database
 
 import (
-	"sync"
+	"context"
+	"database/sql"
+	"net/url"
 	"time"
+
+	sqlite "github.com/ncruces/go-sqlite3"
+	"github.com/ncruces/go-sqlite3/driver"
 )
 
 const (
-	planLedgerTTL = time.Hour
-	planLedgerMax = 4096
+	// PlanLedgerTTL is how long a consumed plan stays consumed without a new preview.
+	PlanLedgerTTL = time.Hour
+	// planLedgerFileName lives in the data directory. The leading dot keeps it out
+	// of the user database namespace (ids must start with a letter or digit).
+	planLedgerFileName = ".plan-ledger.sqlite"
+	planLedgerBusy     = 10 * time.Second
 )
 
-// planLedger makes confirmed plans single-use. A plan digest is deterministic,
+// PlanLedger makes confirmed plans single-use. A plan digest is deterministic,
 // so a fresh preview (plan call) re-arms the digest while every execute call
 // consumes it before the first write. Replaying the same confirmed request
 // (for example a network retry after a lost response) is refused instead of
-// duplicating data. The ledger lives in memory: after a restart a replay is
-// possible again, which the contracts document.
-type planLedger struct {
-	mu       sync.Mutex
-	consumed map[string]time.Time
+// duplicating data. Implementations are persistent and shared: a restart or a
+// second instance on the same store sees the same consumed digests, and
+// Consume reports true to exactly one caller per digest.
+type PlanLedger interface {
+	// Arm releases the digest after a preview was produced for it.
+	Arm(ctx context.Context, key string) error
+	// Consume marks the digest used; false means it was already consumed.
+	Consume(ctx context.Context, key string) (bool, error)
+	// Consumed reports, without changing state, whether the digest is used up.
+	Consumed(ctx context.Context, key string) (bool, error)
 }
 
-// arm is called when a preview was produced for the digest.
-func (l *planLedger) arm(key string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	delete(l.consumed, key)
+// WithPlanLedger replaces the default file ledger, for example by the shared
+// server state for several replicas.
+func WithPlanLedger(l PlanLedger) Option {
+	return func(e *Engine) error {
+		e.plans = l
+		return nil
+	}
 }
 
-// consume returns false when the digest was already used by an execute call.
-func (l *planLedger) consume(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := time.Now()
-	if t, ok := l.consumed[key]; ok && now.Sub(t) < planLedgerTTL {
-		return false
-	}
-	if l.consumed == nil {
-		l.consumed = map[string]time.Time{}
-	}
-	if len(l.consumed) >= planLedgerMax {
-		var oldestKey string
-		var oldest time.Time
-		for k, t := range l.consumed {
-			if now.Sub(t) >= planLedgerTTL {
-				delete(l.consumed, k)
-			} else if oldestKey == "" || t.Before(oldest) {
-				oldestKey, oldest = k, t
-			}
+// FilePlanLedger keeps the ledger in a local SQLite file. SQLite file locks
+// (OFD locks on Linux and macOS) serialize writers across connections and
+// processes, so every instance that shares the data directory on one host
+// shares the ledger. Like the SQLite user databases (ADR-0004) the file must
+// be on a local volume, not on NFS; replicas on several hosts use the server
+// state ledger instead.
+type FilePlanLedger struct {
+	db  *sql.DB
+	now func() time.Time
+}
+
+// OpenPlanLedgerFile prepares the ledger; the file is created on first use.
+func OpenPlanLedgerFile(path string) (*FilePlanLedger, error) {
+	dsn := (&url.URL{Scheme: "file", OmitHost: true, Path: path, RawQuery: "_txlock=immediate"}).String()
+	db, err := driver.Open(dsn, func(conn *sqlite.Conn) error {
+		if err := conn.BusyTimeout(planLedgerBusy); err != nil {
+			return err
 		}
-		if len(l.consumed) >= planLedgerMax && oldestKey != "" {
-			delete(l.consumed, oldestKey)
-		}
+		return conn.Exec("CREATE TABLE IF NOT EXISTS plan_ledger (" +
+			"plan_key TEXT NOT NULL PRIMARY KEY, consumed_at INTEGER NOT NULL) WITHOUT ROWID; " +
+			"CREATE INDEX IF NOT EXISTS plan_ledger_consumed ON plan_ledger (consumed_at);")
+	})
+	if err != nil {
+		return nil, err
 	}
-	l.consumed[key] = now
-	return true
+	db.SetMaxOpenConns(4)
+	db.SetMaxIdleConns(1)
+	db.SetConnMaxIdleTime(time.Minute)
+	return &FilePlanLedger{db: db, now: time.Now}, nil
 }
 
-// isConsumed reports, without changing state, whether the digest is currently used up.
-func (l *planLedger) isConsumed(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	t, ok := l.consumed[key]
-	return ok && time.Since(t) < planLedgerTTL
+// Close releases the file handles.
+func (l *FilePlanLedger) Close() error { return l.db.Close() }
+
+func (l *FilePlanLedger) cutoff() int64 { return l.now().Add(-PlanLedgerTTL).UnixNano() }
+
+func (l *FilePlanLedger) Arm(ctx context.Context, key string) error {
+	_, err := l.db.ExecContext(ctx, "DELETE FROM plan_ledger WHERE plan_key = ?", key)
+	return err
+}
+
+func (l *FilePlanLedger) Consume(ctx context.Context, key string) (bool, error) {
+	tx, err := l.db.BeginTx(ctx, nil) // BEGIN IMMEDIATE: one writer at a time
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, "DELETE FROM plan_ledger WHERE consumed_at <= ?", l.cutoff()); err != nil {
+		return false, err
+	}
+	res, err := tx.ExecContext(ctx, "INSERT INTO plan_ledger (plan_key, consumed_at) VALUES (?, ?) ON CONFLICT (plan_key) DO NOTHING", key, l.now().UnixNano())
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if err = tx.Commit(); err != nil {
+		return false, err
+	}
+	return n == 1, nil
+}
+
+func (l *FilePlanLedger) Consumed(ctx context.Context, key string) (bool, error) {
+	var one int
+	err := l.db.QueryRowContext(ctx, "SELECT 1 FROM plan_ledger WHERE plan_key = ? AND consumed_at > ?", key, l.cutoff()).Scan(&one)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// ledgerUnavailable fails closed: without a reachable ledger no plan is armed
+// or executed. The existing plan error code keeps the API contract unchanged.
+func ledgerUnavailable(ctx context.Context, code string) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return public(code, "Einmal-Plan-Speicher ist nicht erreichbar; der Plan wird nicht ausgeführt. Später erneut versuchen.")
 }

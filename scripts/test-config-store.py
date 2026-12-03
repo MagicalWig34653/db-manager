@@ -64,6 +64,13 @@ def main():
             for name in ('TestConfigRepoConformanceOnMariaDB', 'TestConfigRepoTwoReplicasShareOneState', 'TestConfigRowsAreEncryptedAndBoundToTheirOwner',
                          'TestConfigRepoRuntimeUserCannotChangeSchemaAndOutageIsClassified', 'TestConfigRepoOutageMapsToUnavailableAndRecovers', 'TestConfigAPIOnRealStateStore'):
                 assert '--- PASS: ' + name in out, name + ' did not run'
+            # Single-use plan ledger shared by replicas and restarts (migration 3).
+            out = go(['-v', './internal/serverstate', '-run', 'TestPlanLedger'], env)
+            if '--- SKIP' in out:
+                raise SystemExit('plan ledger live tests were skipped')
+            for name in ('TestPlanLedgerSharedByReplicasAndSurvivesRestart', 'TestPlanLedgerConcurrentReplicasSingleWinner',
+                         'TestPlanLedgerExpiresAndPurges', 'TestPlanLedgerEngineReplicasRefuseReplay', 'TestPlanLedgerUnreachableReturnsError'):
+                assert '--- PASS: ' + name in out, name + ' did not run'
             # The existing state-store suite must still pass on the new migration (runs against the same server).
             go(['-v', './internal/serverstate', '-run', 'TestEncryptedFields|TestRuntimeUserHasLeastPrivilege|TestPlanIsDryRun|TestConcurrentMigration'], env)
         assert not fx.leftovers()

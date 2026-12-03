@@ -10,13 +10,13 @@ ROOT = Path(__file__).resolve().parent.parent
 DB = './internal/database'
 M = [
  # id, file, old, new, pkg, run regex
- ('L1 consume always true', 'internal/database/plan_ledger.go', 'if t, ok := l.consumed[key]; ok && now.Sub(t) < planLedgerTTL {\n\t\treturn false\n\t}', '', DB, 'TestReviewA_(CSVImportReplayRefused|BulkCopyReplayRefused)'),
- ('L2 arm does nothing', 'internal/database/plan_ledger.go', '\tdelete(l.consumed, key)\n}', '}', DB, 'TestReviewA_NewPreviewRearmsPlan'),
- ('L3 import: consume removed', 'internal/database/import.go', 'if !e.plans.consume("import:" + p.SHA256) {', 'if false {', DB, 'TestReviewA_CSVImportReplayRefused'),
- ('L4 bulk: consume removed', 'internal/database/rows_bulk.go', 'if !e.plans.consume("bulk:" + plan.PlanSHA256) {', 'if false {', DB, 'TestReviewA_BulkCopyReplayRefused'),
- ('L5 ledger never evicts', 'internal/database/plan_ledger.go', '\t\t\tdelete(l.consumed, oldestKey)\n', '', DB, 'TestReReview_PlanLedgerBounded'),
- ('L6 expired entries never purged', 'internal/database/plan_ledger.go', '\t\t\tif now.Sub(t) >= planLedgerTTL {\n\t\t\t\tdelete(l.consumed, k)\n\t\t\t} else if', '\t\t\tif false {\n\t\t\t} else if', DB, 'TestReReview_PlanLedgerExpiry'),
- ('L7 ledger without mutex', 'internal/database/plan_ledger.go', 'func (l *planLedger) consume(key string) bool {\n\tl.mu.Lock()\n\tdefer l.mu.Unlock()', 'func (l *planLedger) consume(key string) bool {', DB, 'TestReReview_PlanLedgerRace'),
+ ('L1 consume always true', 'internal/database/plan_ledger.go', 'return n == 1, nil', 'return true, nil', DB, 'TestReviewA_(CSVImportReplayRefused|BulkCopyReplayRefused)|TestPlanLedger'),
+ ('L2 arm does nothing', 'internal/database/plan_ledger.go', '_, err := l.db.ExecContext(ctx, "DELETE FROM plan_ledger WHERE plan_key = ?", key)\n\treturn err', 'return nil', DB, 'TestReviewA_NewPreviewRearmsPlan|TestPlanLedger'),
+ ('L3 import: consume removed', 'internal/database/import.go', 'if !firstUse {', 'if false {', DB, 'TestReviewA_CSVImportReplayRefused'),
+ ('L4 bulk: consume removed', 'internal/database/rows_bulk.go', 'if !firstUse {', 'if false {', DB, 'TestReviewA_BulkCopyReplayRefused'),
+ ('L5 ledger per engine (restart/instances unprotected)', 'internal/database/engine.go', 'filepath.Join(abs, planLedgerFileName)', 'filepath.Join(abs, planLedgerFileName+time.Now().Format(time.RFC3339Nano))', DB, 'TestPlanLedger(ImportReplayRefusedAfterRestart|BulkCopySharedByTwoInstances|ConcurrentExecute)'),
+ ('L6 expired entries never purged', 'internal/database/plan_ledger.go', 'WHERE consumed_at <= ?", l.cutoff())', 'WHERE 0 AND ?", l.cutoff())', DB, 'TestPlanLedgerFileSingleUse'),
+ ('L7 consume not atomic (upsert wins always)', 'internal/database/plan_ledger.go', 'ON CONFLICT (plan_key) DO NOTHING"', 'ON CONFLICT (plan_key) DO UPDATE SET consumed_at = excluded.consumed_at"', DB, 'TestPlanLedgerFile(RaceSingleWinner|TwoProcesses)'),
  ('R1 rolled_back never set', 'internal/database/import_sql.go', 'out.Statements[j].Outcome = "rolled_back"', 'out.Statements[j].Outcome = "completed"', DB, 'TestReviewA_SQLImportPartialStateHonesty'),
  ('B1 file budget back to 1 MiB', 'internal/database/rows_bulk_values.go', '1<<20+base64.StdEncoding.EncodedLen(core.MaxFileValueBytes)); err', '1<<20); err', DB, 'TestReviewA_FileReplaceNearLimit|TestReReview_FileReplaceAtLimit'),
  ('C1 cancel keeps inserted count', 'internal/database/import.go', '\t\t\tout.Inserted = 0\n', '', DB, 'TestReviewA_|TestLive|TestSQLiteImport'),

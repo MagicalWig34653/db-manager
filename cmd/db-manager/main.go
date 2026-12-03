@@ -48,12 +48,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	engine, err := database.New(cfg.DataDir, cfg.AllowedHosts, database.WithCAFile(cfg.CAFile))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
 	apiOptions := []httpapi.Option{httpapi.WithImportSpoolDir(filepath.Join(cfg.DataDir, "import-spool"))}
+	engineOptions := []database.Option{database.WithCAFile(cfg.CAFile)}
 	stateConfig, err := serverstate.LoadConfig()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -67,6 +63,14 @@ func main() {
 		}
 		defer store.Close()
 		apiOptions = append(apiOptions, httpapi.WithStateStore(store), httpapi.WithConfigStore(configstore.NewService(store.ConfigRepo())))
+		// Replicas share the single-use plan ledger through the server state;
+		// without it the ledger is a file in the data directory.
+		engineOptions = append(engineOptions, database.WithPlanLedger(store.PlanLedger()))
+	}
+	engine, err := database.New(cfg.DataDir, cfg.AllowedHosts, engineOptions...)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 	server := &http.Server{Addr: cfg.Address, Handler: webui.Wrap(httpapi.New(engine, cfg.Token, apiOptions...)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 70 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

@@ -12,10 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/MagicalWig34653/db-manager/internal/core"
 )
@@ -142,80 +139,8 @@ func TestReReview_FileReplaceAtLimit(t *testing.T) {
 	})
 }
 
-func TestReReview_PlanLedgerRaceSingleWinner(t *testing.T) {
-	var l planLedger
-	for round := 0; round < 200; round++ {
-		key := fmt.Sprintf("k%d", round)
-		var wins atomic.Int32
-		var wg sync.WaitGroup
-		for i := 0; i < 16; i++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				if l.consume(key) {
-					wins.Add(1)
-				}
-			}()
-		}
-		wg.Wait()
-		if wins.Load() != 1 {
-			t.Fatalf("round %d: %d winners for one digest", round, wins.Load())
-		}
-	}
-}
-
-func TestReReview_PlanLedgerBoundedAndEvictsOldest(t *testing.T) {
-	var l planLedger
-	for i := 0; i < planLedgerMax+500; i++ {
-		if !l.consume(fmt.Sprintf("k%d", i)) {
-			t.Fatalf("fresh digest %d refused", i)
-		}
-		l.mu.Lock()
-		n := len(l.consumed)
-		l.mu.Unlock()
-		if n > planLedgerMax {
-			t.Fatalf("ledger grew to %d entries", n)
-		}
-	}
-	// the newest entries stay protected, the oldest were evicted (documented limit: replay then possible)
-	if l.consume(fmt.Sprintf("k%d", planLedgerMax+499)) {
-		t.Error("newest digest can be replayed")
-	}
-	if !l.consume("k0") {
-		t.Error("oldest digest should have been evicted")
-	}
-}
-
-func TestReReview_PlanLedgerExpiryAndRearm(t *testing.T) {
-	var l planLedger
-	l.consume("a")
-	if l.consume("a") {
-		t.Fatal("replay accepted")
-	}
-	l.arm("a")
-	if !l.consume("a") {
-		t.Fatal("arm did not release")
-	}
-	l.mu.Lock()
-	l.consumed["a"] = time.Now().Add(-planLedgerTTL - time.Second)
-	l.mu.Unlock()
-	if !l.consume("a") {
-		t.Fatal("expired entry still blocks")
-	}
-	// expired entries are purged when the ledger is full
-	l.mu.Lock()
-	for i := 0; i < planLedgerMax; i++ {
-		l.consumed[fmt.Sprintf("old%d", i)] = time.Now().Add(-2 * planLedgerTTL)
-	}
-	l.mu.Unlock()
-	l.consume("fresh")
-	l.mu.Lock()
-	n := len(l.consumed)
-	l.mu.Unlock()
-	if n > 3 {
-		t.Errorf("expired entries not purged at capacity: %d left", n)
-	}
-}
+// The plan ledger race, expiry and re-arm tests live in plan_ledger_test.go
+// (persistent ledger shared by restarts and instances).
 
 func TestReReview_MonitorUnavailableClassification(t *testing.T) {
 	for number, want := range map[uint16]bool{1044: false, 1045: false, 1049: false, 2002: false, 1142: true, 1143: true, 1227: true, 1064: true, 1146: true} {

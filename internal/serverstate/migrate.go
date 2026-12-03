@@ -88,6 +88,19 @@ var migrations = []Migration{
 			}, map[string]bool{"config_items:config_items_nkey": true})
 		},
 	},
+	{
+		Version: 3,
+		Name:    "plan_ledger",
+		Statements: []string{
+			// Single-use confirmed plans shared by all replicas (import and bulk digests).
+			"CREATE TABLE IF NOT EXISTS plan_ledger (" +
+				"plan_key VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY, " +
+				"consumed_at DATETIME(6) NOT NULL, " +
+				"KEY plan_ledger_consumed (consumed_at)" +
+				") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+		},
+		Verify: verifyPlanLedger,
+	},
 }
 
 // LatestVersion is the schema version this program expects.

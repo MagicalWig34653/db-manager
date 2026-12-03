@@ -111,8 +111,9 @@ Ehrliche Grenzen der Freigaben 0.7 bis 0.23:
   schaltet den Plan nicht erneut frei, PostgreSQL-Abbruch, Fixture, Meldungstext) ist auf `main`, wurde aber **nicht erneut unabhängig
   geprüft**. Der Re-Review-Hinweis N1 bleibt offen: Importausführung benötigt etwa 500 MiB bei zwei Slots (Plan etwa 320 MiB), echtes
   Streaming fehlt; empfohlen ist ein Containerlimit von mindestens 1 GiB.
-- **Einmal-Pläne** (Plan-Ledger) gibt es nur für CSV-Import und Mehrzeilen-Kopieren, nur im Speicher, für 1 Stunde und höchstens
-  4096 Einträge; nach Neustart und über mehrere Instanzen sind sie nicht wirksam. Partitionen, Struktur, Konten, Programme, Indizes,
+- **Einmal-Pläne** (Plan-Ledger) gibt es nur für CSV-Import und Mehrzeilen-Kopieren, je verbrauchtem Hash für 1 Stunde; seit
+  03.12.2026 dauerhaft (überleben Neustarts, gelten für alle Instanzen auf demselben Datenvolume, mit Serverzustand für alle Replikate,
+  [ADR-0009](../docs/decisions/ADR-0009-einmal-plan-ledger.md)). Partitionen, Struktur, Konten, Programme, Indizes,
   Suche/Ersetzen und Wartung nutzen keinen Einmal-Plan. Der **SQL-Import hat bewusst keinen Plan** (Dumps sind nicht planbar); die
   Antwort warnt mit einer Klassenzählung, die Oberfläche muss die Warnung vor der Ausführung zeigen.
 - **Echtläufe:** Die Backendpakete wurden gegen SQLite, MySQL 8.4, MariaDB 12.3 und PostgreSQL 18.6 geprüft (Integrationen und Reviews).

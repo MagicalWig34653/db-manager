@@ -2,7 +2,7 @@
 
 Status: angenommen am 27.10.2026. Beleg: [Review A](../handoffs/WAVE4-REVIEW-A.md) (Freigabe unter Auflagen, kein Blocker); im
 [Re-Review](../handoffs/WAVE4-REREVIEW.md) bestätigt: Dateiersetzen-Budget (F4) auf allen vier Systemen und Replay-Schutz des
-Mehrzeilen-Kopierens über HTTP. Grenze: Einmal-Plan nur im Speicher (1 h, 4096 Einträge). Integriert als API 0.19. Datum: 25.10.2026.
+Mehrzeilen-Kopierens über HTTP. Grenze: Einmal-Plan nur im Speicher (1 h, 4096 Einträge; seit 03.12.2026 dauerhaft und instanzübergreifend, [ADR-0009](ADR-0009-einmal-plan-ledger.md)). Integriert als API 0.19. Datum: 25.10.2026.
 
 ## Kontext
 

@@ -31,7 +31,7 @@ type Engine struct {
 	slots   chan struct{}
 	exports chan struct{} // bounds long-running exports (MaxConcurrentExports)
 	roots   *x509.CertPool
-	plans   planLedger // single-use ledger for confirmed import/bulk plans
+	plans   PlanLedger // single-use ledger for confirmed import/bulk plans
 }
 
 func New(dataDir string, allowedHosts []string, options ...Option) (*Engine, error) {
@@ -66,6 +66,13 @@ func New(dataDir string, allowedHosts []string, options ...Option) (*Engine, err
 		if err := option(engine); err != nil {
 			return nil, err
 		}
+	}
+	if engine.plans == nil {
+		ledger, err := OpenPlanLedgerFile(filepath.Join(abs, planLedgerFileName))
+		if err != nil {
+			return nil, public("configuration_error", "Einmal-Plan-Speicher konnte nicht geöffnet werden.")
+		}
+		engine.plans = ledger
 	}
 	return engine, nil
 }

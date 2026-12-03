@@ -37,10 +37,12 @@ Danach oder nach Neustart 404 `import_not_found`. Keine Wiederaufnahme, automati
 Wiederholung, Exactly-once- oder Mehrinstanz-Jobgarantie; Status benötigt dieselbe Instanz.
 
 **Einmalige Pläne (CSV).** Ein bestätigter Plan (`plan_sha256`) wird beim Start der Ausführung
-serverseitig (im Speicher, 1 h) als verbraucht markiert, auch wenn das Ergebnis `outcome_unknown`
+serverseitig dauerhaft (1 h) als verbraucht markiert, auch wenn das Ergebnis `outcome_unknown`
 bleibt. Dieselbe Ausführungsanfrage ein zweites Mal liefert `plan_mismatch` ("bereits ausgeführt");
 ein neuer Plan-Aufruf mit gleichem Inhalt macht den Hash wieder nutzbar (bewusster zweiter Import).
-Nach Serverneustart ist der Schutz zurückgesetzt. **Speicher (CSV, Streaming):** Der Upload wird als
+Der Ledger überlebt Neustarts und gilt für alle Instanzen auf demselben Datenvolume
+(`DBM_DATA_DIR/.plan-ledger.sqlite`), mit Serverzustand für alle Replikate (Tabelle `plan_ledger`, [ADR-0009](../docs/decisions/ADR-0009-einmal-plan-ledger.md)).
+Ist er nicht erreichbar, wird nichts ausgeführt (409 `plan_mismatch`, Meldung „Einmal-Plan-Speicher ist nicht erreichbar“). **Speicher (CSV, Streaming):** Der Upload wird als
 Datei zwischengespeichert (`DBM_DATA_DIR/import-spool`, höchstens 64 MiB je Slot, nach Plan, Ausführung
 oder Fehler entfernt, nach einem Abbruch verbliebene Dateien nach 15 Minuten gelöscht); Entpackung, Zeichensatz, Prüfung, Hash und
 CSV-Zerlegung laufen als Strom, Plan und Ausführung lesen die Datei je einmal erneut. Der Heap wächst
@@ -52,8 +54,7 @@ etwa 500 MiB. Der Zwischenspeicher braucht freien Platz auf dem Datenvolume (zwe
 wird vor der ersten Anweisung als Ganzes geprüft); dort bleibt der Speicher von der Dateigröße abhängig
 (gemessen etwa 122 MiB Spitze bei einer 42-MiB-Datei, einschließlich Garbage des Tests). Für SQL-Dateien
 bis 64 MiB ist deshalb weiter ein Containerlimit von mindestens 1 GiB vorzusehen; das Repository setzt
-kein Limit. Ledger-Grenzen: höchstens 4096 Einträge (bei Vollstand wird
-zuerst Abgelaufenes, sonst der älteste entfernt, danach ist dessen Replay wieder möglich) und 1 h Lebensdauer.
+kein Limit. Ledger-Grenze: 1 h Lebensdauer je verbrauchtem Hash (danach ist ein Replay wieder möglich); keine Eintragsobergrenze.
 Die Vorabprüfung der Execute-Route gibt einen Hash nie frei und lehnt verbrauchte Pläne synchron mit 409
 `plan_mismatch` ab.
 

@@ -262,6 +262,12 @@ würde die Zeilen verwaisen lassen), sondern antwortet `state_unreadable`; `conf
 entsteht ein neuer Schlüssel (der Verlauf bleibt dann bis zum erneuten Opt-in aus). Beim Rotieren bleibt der alte
 Schlüssel als zweiter Eintrag erforderlich. Gelöschte Einträge verschwinden in Datenbanksicherungen erst mit der nächsten Sicherung.
 
+**Schema 3 (Einmal-Plan-Ledger, [ADR-0009](decisions/ADR-0009-einmal-plan-ledger.md)):** Migration 3 legt `plan_ledger` an (Plan-Hash als
+Primärschlüssel, Verbrauchszeit) und prüft die Spalten. Mit Serverzustand teilen alle Replikate darüber die verbrauchten Import- und
+Kopierpläne; vor dem Start der neuen Version `state-migrate` ausführen (sonst `Schema ist veraltet`). Ohne Serverzustand liegt der
+Ledger in `DBM_DATA_DIR/.plan-ledger.sqlite` (lokales Volume, kein NFS; gilt für alle Prozesse auf diesem Volume und über Neustarts).
+Ist der Ledger nicht erreichbar, lehnt der Dienst Import- und Kopierausführungen ab (fail closed).
+
 Beispiel Compose: `docker compose -f compose.yaml -f compose.state.yaml -f compose.state-migrate.yaml run --rm --no-deps app state-migrate`
 (danach den Dienst ohne `compose.state-migrate.yaml` starten). Der Sperrmechanismus (GET_LOCK)
 macht auch parallele Läufe sicher: einer migriert, die anderen warten und erkennen den Stand.

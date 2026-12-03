@@ -174,14 +174,20 @@ func (e *Engine) bulkSession(ctx context.Context, r core.RowsBulkRequest, execut
 		Rows        []core.BulkPlannedRow
 	}{canonical, d, plan.Rows})
 	if !execute {
-		e.plans.arm("bulk:" + plan.PlanSHA256)
+		if err := e.plans.Arm(ctx, "bulk:"+plan.PlanSHA256); err != nil {
+			return plan, result, ledgerUnavailable(ctx, "plan_conflict")
+		}
 		return plan, result, nil
 	}
 	if r.ExpectedPlanSHA256 != plan.PlanSHA256 {
 		return plan, result, public("plan_conflict", "Plan wurde geändert. Neue Vorschau erforderlich.")
 	}
 	// Single use: consumed before the first write, also when the outcome stays unknown.
-	if !e.plans.consume("bulk:" + plan.PlanSHA256) {
+	firstUse, lerr := e.plans.Consume(ctx, "bulk:"+plan.PlanSHA256)
+	if lerr != nil {
+		return plan, result, ledgerUnavailable(ctx, "plan_conflict")
+	}
+	if !firstUse {
 		return plan, result, public("plan_conflict", "Plan ist verbraucht (ein Ausführungsversuch hat begonnen; auch ein fehlgeschlagener verbraucht ihn). Neue Vorschau erforderlich.")
 	}
 	for i, row := range r.Rows {

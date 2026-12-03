@@ -363,14 +363,24 @@ func (e *Engine) PlanImport(ctx context.Context, r core.ImportRequest, src core.
 	}
 	defer closeDB()
 	p, _, _, err := makeImportPlan(ctx, db, r, src)
-	if err == nil && core.IsPlanPreflight(ctx) && e.plans.isConsumed("import:"+p.SHA256) {
+	if err != nil {
+		return p, err
+	}
+	if core.IsPlanPreflight(ctx) {
 		// Execute pre-check: refuse a consumed plan synchronously, without releasing it.
-		return core.ImportPlan{}, public("plan_mismatch", "Importplan ist verbraucht (ein Ausführungsversuch hat begonnen). Neue Vorschau erforderlich.")
+		used, lerr := e.plans.Consumed(ctx, "import:"+p.SHA256)
+		if lerr != nil {
+			return core.ImportPlan{}, ledgerUnavailable(ctx, "plan_mismatch")
+		}
+		if used {
+			return core.ImportPlan{}, public("plan_mismatch", "Importplan ist verbraucht (ein Ausführungsversuch hat begonnen). Neue Vorschau erforderlich.")
+		}
+		return p, nil
 	}
-	if err == nil && !core.IsPlanPreflight(ctx) {
-		e.plans.arm("import:" + p.SHA256)
+	if lerr := e.plans.Arm(ctx, "import:"+p.SHA256); lerr != nil {
+		return core.ImportPlan{}, ledgerUnavailable(ctx, "plan_mismatch")
 	}
-	return p, err
+	return p, nil
 }
 func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, src core.ImportSource, progress func(core.ImportProgress)) (core.ImportResult, error) {
 	out := emptyImportResult()
@@ -456,7 +466,11 @@ func (e *Engine) ExecuteImport(ctx context.Context, r core.ImportRequest, src co
 		return out, nil
 	}
 	// Single use: consumed before the first write, also when the outcome stays unknown.
-	if !e.plans.consume("import:" + p.SHA256) {
+	firstUse, lerr := e.plans.Consume(ctx, "import:"+p.SHA256)
+	if lerr != nil {
+		return out, ledgerUnavailable(ctx, "plan_mismatch")
+	}
+	if !firstUse {
 		return out, public("plan_mismatch", "Importplan ist verbraucht (ein Ausführungsversuch hat begonnen; auch ein fehlgeschlagener verbraucht ihn). Neue Vorschau erforderlich.")
 	}
 	// Recheck metadata while holding the write lock. PostgreSQL holds its relation
