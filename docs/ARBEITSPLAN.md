@@ -57,8 +57,8 @@ Nächste konkrete Schritte der PWA-Linie (Reihenfolge nicht bindend, nichts davo
 
 1. Unabhängige Nachprüfung des B1-Fixes `9f73efa` und der Re-Review-Punkte N1 (Importspeicher: Streaming oder dokumentiertes Containerlimit), N2, N3;
    danach Entscheidung über ADR-W-P12 (derzeit Vorschlag).
-2. Echtläufe Browser gegen MySQL und MariaDB für Import, Mehrzeilenaktionen, Exportformate und Partitionen; Echtläufe für Konten und Wartung;
-   gegen die eingebetteten Assets (`DBM_EMBEDDED=1`) statt gegen die Vite-Vorschau.
+2. Echtläufe Browser gegen MySQL und MariaDB für Exportformate und Partitionen (Import und Mehrzeilenaktionen erledigt 03.12.2026, Web `66516f7`);
+   Echtläufe für Konten und Wartung; gegen die eingebetteten Assets (`DBM_EMBEDDED=1`) statt gegen die Vite-Vorschau.
 3. PMA-DUMP-001 (Trigger, Routinen, Events im Dump) mit W-P19-Objekten schließen; ODS/ODT/Word/PDF-Export und ODS/XML/MediaWiki-Import nach Bibliotheksentscheidung (E8).
 4. Offene Pakete: W-P20 Konfigurationsspeicher, W-P21 bis W-P25, W-P30, W-P31, anschließend W-P32 Paritätsaudit; schreibende Serververwaltung und
    Replikationssteuerung nur mit Plan/Bestätigung und isoliertem Testpaar (E9).

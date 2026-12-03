@@ -102,8 +102,10 @@ Schließsperre der Schreibdialoge, SQL-Abschlusslexer, Katalog-Texte, Import-Upl
   (Neustart, mehrere Prozesse), mit Serverzustand Tabelle `plan_ledger` für alle Replikate ([ADR-0009](decisions/ADR-0009-einmal-plan-ledger.md)).
   Alle anderen Planfunktionen (Struktur, Konten, Programme, Indizes, Suche/Ersetzen, Wartung, Partitionen) sind ohne Einmal-Plan.
 - **SQL-Import ohne Plan by design** (Dumps sind nicht planbar). Schutz: Klassenzählungs-Warnung und ausdrückliche Bestätigung in der Oberfläche.
-- **MySQL/MariaDB im Browser:** Echtläufe Browser→Backend für Import, Mehrzeilenaktionen, Exportformate und Partitionen laufen nur gegen SQLite und
-  PostgreSQL; Indizes, Suche und Programme nur SQLite (Echtläufe der ersten Webwelle); Konten haben keinen Browser-Echtlauf (nur Mock-Spec und Backend-Fixtures),
+- **MySQL/MariaDB im Browser:** Import (CSV mit Einmal-Plan und abgelehntem Replay, SQL) und Mehrzeilenaktionen laufen seit 03.12.2026 im
+  Browser-Echtlauf gegen alle vier Systeme (Web `66516f7`, `scripts/test-real-import.py`, 12 Tests grün gegen Backend `9af0a30`, gegen die
+  Vite-Vorschau, nicht gegen `DBM_EMBEDDED=1`). Die Web-Frontend-CI war seit 27.10. rot (Formatierung, `node:sqlite` unter Node 22, quadratischer
+  Formatiererpfad, Wettlauf im Konfigurationsspeicher-Test) und ist ab Web `d5ae5a6` wieder grün. Exportformate und Partitionen laufen weiter nur gegen SQLite und PostgreSQL; Indizes, Suche und Programme nur SQLite (Echtläufe der ersten Webwelle); Konten haben keinen Browser-Echtlauf (nur Mock-Spec und Backend-Fixtures),
   die Wartung nur einen reviewerlokalen Lauf. Die Backend-Pakete selbst wurden auf allen vier Systemen live geprüft.
 - **Serveradministration:** nur lesend (Status, Variablen, Prozesse); Variablen setzen, Prozesse beenden und andere Eingriffe sind nicht umgesetzt.
   **Monitor:** nur lesend; Replikation nur Einzelserver ohne Steuerung (kein Replikationspaar getestet); kein General-Log-Rohtext, nur eingeschränktes EXPLAIN.
