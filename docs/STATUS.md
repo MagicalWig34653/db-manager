@@ -105,8 +105,15 @@ Schließsperre der Schreibdialoge, SQL-Abschlusslexer, Katalog-Texte, Import-Upl
 - **MySQL/MariaDB im Browser:** Import (CSV mit Einmal-Plan und abgelehntem Replay, SQL) und Mehrzeilenaktionen laufen seit 03.12.2026 im
   Browser-Echtlauf gegen alle vier Systeme (Web `66516f7`, `scripts/test-real-import.py`, 12 Tests grün gegen Backend `9af0a30`, gegen die
   Vite-Vorschau, nicht gegen `DBM_EMBEDDED=1`). Die Web-Frontend-CI war seit 27.10. rot (Formatierung, `node:sqlite` unter Node 22, quadratischer
-  Formatiererpfad, Wettlauf im Konfigurationsspeicher-Test) und ist ab Web `d5ae5a6` wieder grün. Exportformate und Partitionen laufen weiter nur gegen SQLite und PostgreSQL; Indizes, Suche und Programme nur SQLite (Echtläufe der ersten Webwelle); Konten haben keinen Browser-Echtlauf (nur Mock-Spec und Backend-Fixtures),
-  die Wartung nur einen reviewerlokalen Lauf. Die Backend-Pakete selbst wurden auf allen vier Systemen live geprüft.
+  Formatiererpfad, Wettlauf im Konfigurationsspeicher-Test) und ist ab Web `d5ae5a6` wieder grün.
+  Seit 03.12.2026 (Web `a1ba928`, [Handoff](https://github.com/MagicalWig34653/db-manager-web/blob/a1ba928/docs/handoffs/ECHTLAUF-WELLE4-MYSQL.md))
+  laufen auch Exportformate (4 Tests), Partitionen (8; MySQL/MariaDB mit echten RANGE-Partitionen: festlegen, analysieren, leeren,
+  zusammenführen, löschen, entfernen; Präfix-Stapel), Wartung (4, erstmals mit Runner) und Konten (2, nur MySQL/MariaDB: anlegen,
+  GRANT, Passwort, löschen, geprüft über echte Anmeldungen) im Browser gegen MySQL und MariaDB, und zwar gegen die eingebetteten
+  Assets (`DBM_EMBEDDED=1`, Backend `b3ebb8c`). Kein Produktfehler gefunden; rote Zwischenläufe waren Lastzeitüberschreitungen
+  (Echtlauf-Fristen daher 30 s/60 s). Weiter offen: PostgreSQL-Rollen im Browser, HASH/KEY/LIST-Partitionen und `coalesce` nur in
+  der Backend-Suite, Exportwizard-Grundformate (SQL-Dump mit Rückspielen) nur SQLite/PostgreSQL; Indizes, Suche und Programme nur
+  SQLite (Echtläufe der ersten Webwelle). Die Backend-Pakete selbst wurden auf allen vier Systemen live geprüft.
 - **Serveradministration:** nur lesend (Status, Variablen, Prozesse); Variablen setzen, Prozesse beenden und andere Eingriffe sind nicht umgesetzt.
   **Monitor:** nur lesend; Replikation nur Einzelserver ohne Steuerung (kein Replikationspaar getestet); kein General-Log-Rohtext, nur eingeschränktes EXPLAIN.
 - **Exportformate:** XML, YAML, PHP, LaTeX (tabular/longtable), MediaWiki, Texy, CodeGen-Text sind eigene dokumentierte Profile ohne Bytekompatibilität zu
