@@ -21,6 +21,18 @@ Auftrag f-29892e14, Karte 469DEFB3. Branch `t3/execute-orchestrator-assignment`,
   zwei Engines mit getrennten Datenvolumes über eine MariaDB, nicht erreichbare Datenbank liefert Fehler.
 - Die drei alten In-Memory-Ledgertests aus `wave4_rereview_test.go` sind durch diese ersetzt (Grenze 4096 entfällt).
 
+## Nachbesserung Lastfestigkeit (03.12.2026)
+
+- Unter Maschinenlast (Load 35–85) war die volle Validierung rot: `TestCrashRecovery` wartete fest 5 s auf den Kindprozess
+  (13 von 40 Läufen „child timeout“), der Zwei-Prozess-Test konnte an der Sperrwartezeit von 10 s scheitern
+  („database is locked“; SQLite wartet nicht fair, ein Wartender kann unter Last mehrfach verlieren).
+- Sperrwartezeit der Ledger-Datei jetzt 30 s, weiter durch den Kontext des Aufrufers begrenzt (fail closed).
+  Test `TestPlanLedgerFileWaitsForSlowWriterButHonoursDeadline`: Schreiber hält die Sperre 12 s, die zweite Instanz
+  verbraucht danach; eine Aufrufer-Frist beendet das Warten früher (vorher rot nach 10 s).
+- `TestCrashRecovery` wartet auf die Bereitmeldung des Kindes bis zu einer aus der Testfrist abgeleiteten Grenze (höchstens 3 min),
+  meldet einen vorzeitigen Kindabbruch sofort mit dessen Fehlerausgabe. Die Helferprozesse des Zwei-Prozess-Tests laufen mit
+  einer Frist (höchstens 5 min); die Startreihenfolge spielt keine Rolle, nur die Endzählung.
+
 ## Offen
 
 - Kein unabhängiges Review. `scripts/test-server-state.py` (nicht in CI) zählt `schema_migrations` mit Erwartung `1`;

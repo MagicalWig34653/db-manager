@@ -210,6 +210,18 @@ func TestExclusiveOpen(t *testing.T) {
 	}
 }
 
+// childWait bounds how long a test waits for a helper process: generous under
+// heavy load, but short of the test binary deadline so the failure stays
+// readable instead of becoming a panic of the whole package.
+func childWait(t *testing.T) time.Duration {
+	const ceiling = 3 * time.Minute
+	deadline, ok := t.Deadline()
+	if !ok {
+		return ceiling
+	}
+	return max(min(time.Until(deadline)-15*time.Second, ceiling), time.Second)
+}
+
 func TestCrashRecovery(t *testing.T) {
 	if root := os.Getenv("DBMANAGER_SANDBOX_CRASH_ROOT"); root != "" {
 		db, cleanup, err := Open(root, "probe")
@@ -240,11 +252,15 @@ func TestCrashRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd.Stderr = os.Stderr
+	var childErr strings.Builder
+	cmd.Stderr = &childErr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { cmd.Process.Kill(); cmd.Wait() }()
+	// The child signals readiness itself; how long its start takes depends on
+	// machine load, so wait until it reports or exits, bounded only by a
+	// generous deadline derived from the test deadline.
 	ready := make(chan string, 1)
 	go func() {
 		scanner := bufio.NewScanner(stdout)
@@ -254,13 +270,14 @@ func TestCrashRecovery(t *testing.T) {
 			ready <- ""
 		}
 	}()
+	wait := childWait(t)
 	select {
 	case message := <-ready:
 		if message != "transaction-ready" {
-			t.Fatalf("child not ready: %q", message)
+			t.Fatalf("child not ready: %q %s", message, childErr.String())
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("child timeout")
+	case <-time.After(wait):
+		t.Fatalf("child did not report readiness within %v: %s", wait, childErr.String())
 	}
 	if _, err := os.Stat(filepath.Join(root, "probe.sqlite-journal")); err != nil {
 		t.Fatalf("journal missing before crash: %v", err)

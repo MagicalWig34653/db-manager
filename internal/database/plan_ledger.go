@@ -17,7 +17,10 @@ const (
 	// planLedgerFileName lives in the data directory. The leading dot keeps it out
 	// of the user database namespace (ids must start with a letter or digit).
 	planLedgerFileName = ".plan-ledger.sqlite"
-	planLedgerBusy     = 10 * time.Second
+	// planLedgerBusy bounds the wait for another instance's write lock. SQLite's
+	// busy wait is not fair, so under heavy load one waiter can lose many times
+	// in a row; the limit is generous and the caller's context ends it earlier.
+	planLedgerBusy = 30 * time.Second
 )
 
 // PlanLedger makes confirmed plans single-use. A plan digest is deterministic,

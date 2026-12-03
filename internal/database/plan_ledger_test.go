@@ -137,6 +137,39 @@ func TestPlanLedgerFileRaceSingleWinnerAcrossHandles(t *testing.T) {
 	}
 }
 
+// A slow writer elsewhere (another instance on the same data volume, under
+// heavy machine load) holds the lock for longer than a short busy timeout: the
+// waiting instance still consumes the digest once the lock is released, while
+// a caller deadline still ends the wait early and fails closed.
+func TestPlanLedgerFileWaitsForSlowWriterButHonoursDeadline(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ledger.sqlite")
+	holder, waiter := openTestLedger(t, path), openTestLedger(t, path)
+	tx, err := holder.db.BeginTx(context.Background(), nil) // BEGIN IMMEDIATE
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec("DELETE FROM plan_ledger WHERE plan_key = 'none'"); err != nil {
+		t.Fatal(err)
+	}
+	short, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if ok, err := waiter.Consume(short, "slow"); err == nil || ok {
+		t.Fatalf("consume under a held lock past the caller deadline: %v %v", ok, err)
+	}
+	if waited := time.Since(start); waited > 5*time.Second {
+		t.Fatalf("caller deadline ignored: waited %v", waited)
+	}
+	const held = 12 * time.Second
+	go func() {
+		time.Sleep(held)
+		_ = tx.Rollback()
+	}()
+	if ok, err := waiter.Consume(context.Background(), "slow"); err != nil || !ok {
+		t.Fatalf("waiting instance gave up while the writer held the lock for %v: %v %v", held, ok, err)
+	}
+}
+
 // ledgerHelperEnv makes the test binary act as a second process that consumes keys.
 const ledgerHelperEnv = "DBM_PLAN_LEDGER_HELPER"
 
@@ -174,16 +207,29 @@ func runLedgerHelper(spec string) int {
 	return 0
 }
 
+// helperDeadline bounds the helper processes: generous under heavy load, but
+// short of the test binary deadline so a hang fails readably.
+func helperDeadline(t *testing.T) (context.Context, context.CancelFunc) {
+	wait := 5 * time.Minute
+	if deadline, ok := t.Deadline(); ok {
+		wait = max(min(time.Until(deadline)-15*time.Second, wait), time.Second)
+	}
+	return context.WithTimeout(context.Background(), wait)
+}
+
 // Separate operating system processes on one data directory: every digest is
-// executed by exactly one of them.
+// executed by exactly one of them. The processes start in any order and at any
+// speed; only the final tally counts, there is no timing assumption.
 func TestPlanLedgerFileTwoProcessesNoDoubleExecution(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ledger.sqlite")
 	const keys, processes = 60, 4
+	ctx, cancel := helperDeadline(t)
+	defer cancel()
 	var mu sync.Mutex
 	wins := map[string]int{}
 	var wg sync.WaitGroup
 	for p := 0; p < processes; p++ {
-		cmd := exec.Command(os.Args[0], "-test.run=^$")
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^$")
 		cmd.Env = append(os.Environ(), ledgerHelperEnv+"="+path+"|"+strconv.Itoa(keys))
 		out, err := cmd.StdoutPipe()
 		if err != nil {
@@ -204,7 +250,7 @@ func TestPlanLedgerFileTwoProcessesNoDoubleExecution(t *testing.T) {
 				mu.Unlock()
 			}
 			if err := cmd.Wait(); err != nil {
-				t.Errorf("helper process: %v %s", err, stderr.String())
+				t.Errorf("helper process: %v (deadline: %v) %s", err, ctx.Err(), stderr.String())
 			}
 		}()
 	}
