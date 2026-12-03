@@ -10,10 +10,10 @@ ROOT = Path(__file__).resolve().parent.parent
 DB = './internal/database'
 M = [
  # id, file, old, new, pkg, run regex
- ('L1 consume always true', 'internal/database/plan_ledger.go', 'return n == 1, nil', 'return true, nil', DB, 'TestReviewA_(CSVImportReplayRefused|BulkCopyReplayRefused)|TestPlanLedger'),
+ ('L1 consume always true', 'internal/database/plan_ledger.go', 'return n == 1, nil', 'return n >= 0, nil', DB, 'TestReviewA_(CSVImportReplayRefused|BulkCopyReplayRefused)|TestPlanLedger'),
  ('L2 arm does nothing', 'internal/database/plan_ledger.go', '_, err := l.db.ExecContext(ctx, "DELETE FROM plan_ledger WHERE plan_key = ?", key)\n\treturn err', 'return nil', DB, 'TestReviewA_NewPreviewRearmsPlan|TestPlanLedger'),
- ('L3 import: consume removed', 'internal/database/import.go', 'if !firstUse {', 'if false {', DB, 'TestReviewA_CSVImportReplayRefused'),
- ('L4 bulk: consume removed', 'internal/database/rows_bulk.go', 'if !firstUse {', 'if false {', DB, 'TestReviewA_BulkCopyReplayRefused'),
+ ('L3 import: consume removed', 'internal/database/import.go', 'if !firstUse {', 'if !firstUse && false {', DB, 'TestReviewA_CSVImportReplayRefused'),
+ ('L4 bulk: consume removed', 'internal/database/rows_bulk.go', 'if !firstUse {', 'if !firstUse && false {', DB, 'TestReviewA_BulkCopyReplayRefused'),
  ('L5 ledger per engine (restart/instances unprotected)', 'internal/database/engine.go', 'filepath.Join(abs, planLedgerFileName)', 'filepath.Join(abs, planLedgerFileName+time.Now().Format(time.RFC3339Nano))', DB, 'TestPlanLedger(ImportReplayRefusedAfterRestart|BulkCopySharedByTwoInstances|ConcurrentExecute)'),
  ('L6 expired entries never purged', 'internal/database/plan_ledger.go', 'WHERE consumed_at <= ?", l.cutoff())', 'WHERE 0 AND ?", l.cutoff())', DB, 'TestPlanLedgerFileSingleUse'),
  ('L7 consume not atomic (upsert wins always)', 'internal/database/plan_ledger.go', 'ON CONFLICT (plan_key) DO NOTHING"', 'ON CONFLICT (plan_key) DO UPDATE SET consumed_at = excluded.consumed_at"', DB, 'TestPlanLedgerFile(RaceSingleWinner|TwoProcesses)'),
