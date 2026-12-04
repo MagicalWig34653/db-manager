@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Unit tests (no Docker) for the memory guard of scripts/test-engine.py.
+"""Unit tests (no Docker) for the memory guard of scripts/test-engine.py and scripts/dbfix.py.
 
 Background: on a shared Docker VM (Colima, 4 GiB, several other database containers) the default-configured MySQL
 fixture was killed by the OOM killer mid-run (exit 137, OOMKilled=true). The fixtures must therefore run with a lean
@@ -8,11 +8,15 @@ server configuration and a hard memory limit, wait for enough free VM memory bef
 fixture sets at once on one host."""
 import importlib.util
 from pathlib import Path
+import sys
+import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location('engine', Path(__file__).resolve().parent / 'test-engine.py')
 engine = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(engine)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dbfix  # noqa: E402
 
 MEMINFO = 'MemTotal:        3999232 kB\nMemFree:          137216 kB\nMemAvailable:     354304 kB\nBuffers:            1024 kB\n'
 
@@ -86,16 +90,54 @@ class FixtureMemory(unittest.TestCase):
                                'process memory 210 MiB at the end, limit reached 42 times, OOM kills 0')
 
     def test_only_one_fixture_set_per_host(self):
-        import tempfile
+        import subprocess
+        other = ('import sys; sys.path.insert(0, sys.argv[1]); import dbfix\n'
+                 'with dbfix.host_lock(sys.argv[2], wait=False): pass')
+        scripts = str(Path(__file__).resolve().parent)
         with tempfile.TemporaryDirectory() as directory:
-            lock = Path(directory) / 'engine.lock'
+            lock = Path(directory) / 'fixtures.lock'
             with engine.host_lock(lock, wait=False):
-                with self.assertRaises(RuntimeError) as caught:
-                    with engine.host_lock(lock, wait=False):
-                        pass
-                self.assertIn('another test-engine.py run', str(caught.exception))
-            with engine.host_lock(lock, wait=False):
-                pass
+                held = subprocess.run([sys.executable, '-c', other, scripts, str(lock)], capture_output=True, text=True)
+                self.assertNotEqual(held.returncode, 0)
+                self.assertIn('another fixture run', held.stderr)
+            free = subprocess.run([sys.executable, '-c', other, scripts, str(lock)], capture_output=True, text=True)
+            self.assertEqual(free.returncode, 0, free.stderr)
+
+
+class DbfixMemory(unittest.TestCase):
+    """The package scripts (testbefehl_db) start their fixtures through dbfix.py; same shared-VM rules as test-engine."""
+
+    def test_every_dbfix_fixture_runs_lean_under_a_hard_limit(self):
+        self.assertEqual(sorted(dbfix.SPECS), sorted(dbfix.MEMORY_LIMIT_MIB))
+        mysql = dbfix.SPECS['mysql'][3]
+        self.assertIn('--performance-schema=OFF', mysql)
+        self.assertLessEqual(flag_mib(mysql, '--innodb-buffer-pool-size='), 64)
+        self.assertLessEqual(flag_mib(mysql, '--temptable-max-ram='), 64)
+        maria = dbfix.SPECS['maria'][3]
+        self.assertLessEqual(flag_mib(maria, '--innodb-buffer-pool-size='), 64)
+        self.assertLessEqual(flag_mib(maria, '--aria-pagecache-buffer-size='), 16)
+        self.assertLessEqual(flag_mib(dbfix.SPECS['postgres'][3], 'shared_buffers='), 32)
+        for name, limit in dbfix.MEMORY_LIMIT_MIB.items():
+            args = dbfix.create_args('p', 'pkg', name, 'container')
+            self.assertIn('--memory=%dm' % limit, args)
+            self.assertIn('--memory-swap=%dm' % limit, args)
+
+    def test_monitor_can_still_enable_the_performance_schema(self):
+        # test-monitor.py appends --performance-schema=ON; mysqld honours the last occurrence of an option.
+        command = dbfix.SPECS['mysql'][3] + ['--performance-schema=ON']
+        self.assertGreater(command.index('--performance-schema=ON'), command.index('--performance-schema=OFF'))
+
+    def test_engine_uses_the_shared_guard(self):
+        self.assertIs(engine.wait_for_memory, dbfix.wait_for_memory)
+        self.assertIs(engine.host_lock, dbfix.host_lock)
+
+    def test_host_lock_is_reentrant_within_one_process(self):
+        # A script holding the fixture lock may open a second Fixtures (nested); that must not deadlock.
+        with tempfile.TemporaryDirectory() as directory:
+            lock = Path(directory) / 'fixtures.lock'
+            with dbfix.host_lock(lock, wait=False):
+                with dbfix.host_lock(lock, wait=False):
+                    pass
 
 
 if __name__ == '__main__':

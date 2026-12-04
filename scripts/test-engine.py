@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
 """Exercise only disposable, uniquely named database containers and fixtures."""
-import contextlib
-import fcntl
 import json
 import os
 from pathlib import Path
 import secrets
 import signal
 import subprocess
+import sys
 import tempfile
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dbfix  # noqa: E402
+from dbfix import (MARIADB_LEAN, REQUIRED_FREE_MIB, TLS, available_mib, docker_vm_available_mib,  # noqa: E402,F401
+                   host_lock, memory_wait_seconds, wait_for_memory)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -55,15 +59,9 @@ def run_watched(args, containers, poll=10, **kwargs):
     if process.returncode:
         raise subprocess.CalledProcessError(process.returncode, args)
 
-# The Docker VM is shared (Colima with 4 GiB, several other projects' database containers). With the image defaults the
-# MySQL fixture alone took about 400 MiB (performance schema, 128 MiB buffer pool, temptable RAM up to 1 GiB) and was
-# OOM-killed mid-run (exit 137, OOMKilled=true). The fixtures therefore run lean, under a hard per-container limit,
-# only after enough free VM memory is seen, and as at most one fixture set per host.
+# Shared-VM guard (lean flags, hard limits, free-memory wait, one fixture set per host) lives in dbfix.py; the engine
+# keeps its own limits because it runs four fixtures at once, including the second MariaDB without TLS.
 MEMORY_LIMIT_MIB = {'mysql': 512, 'maria': 320, 'postgres': 256, 'no_tls': 320}
-REQUIRED_FREE_MIB = 768
-MARIADB_LEAN = ['--innodb-buffer-pool-size=64M', '--innodb-log-buffer-size=8M', '--aria-pagecache-buffer-size=8M',
-                '--key-buffer-size=8M']
-TLS = ['--ssl-ca=/fixture/ca.pem', '--ssl-cert=/fixture/server.pem', '--ssl-key=/fixture/server.key']
 
 def fixture_specs():
     """(name, image, port, environment, server command, owner of /fixture) for every fixture database."""
@@ -88,71 +86,16 @@ def create_args(prefix, name, image, port, variables, command, user):
     script = f'chown -R {user} /fixture && chmod 600 /fixture/server.key && exec /usr/local/bin/docker-entrypoint.sh "$@"'
     return args + [image,'-c',script,'fixture'] + command
 
-def available_mib(meminfo):
-    for line in meminfo.splitlines():
-        if line.startswith('MemAvailable:'):
-            return int(line.split()[1]) // 1024
-    raise RuntimeError('MemAvailable missing in /proc/meminfo')
-
-def docker_vm_available_mib():
-    """Free memory of the Docker host (inside Colima/Docker Desktop: the VM, not the Mac)."""
-    return available_mib(subprocess.check_output(['docker','run','--rm','--entrypoint','cat','postgres:18.6-alpine','/proc/meminfo'], text=True))
-
-def wait_for_memory(read, timeout, poll=15, sleep=time.sleep, now=time.monotonic):
-    """Wait until the Docker host has REQUIRED_FREE_MIB available; afterwards fail as an environment error."""
-    start = now()
-    while True:
-        free = read()
-        if free >= REQUIRED_FREE_MIB:
-            return free
-        if now() - start >= timeout:
-            raise RuntimeError(f'Test environment: the Docker host has only {free} MiB available, the fixtures need '
-                               f'{REQUIRED_FREE_MIB} MiB (waited {timeout} s). Stop other database containers or give the VM more memory.')
-        print(f'test-engine: waiting for Docker memory, {free} of {REQUIRED_FREE_MIB} MiB available', flush=True)
-        sleep(poll)
-
-@contextlib.contextmanager
-def host_lock(path, wait=True):
-    """At most one fixture set of this script per host (parallel validations doubled the VM load)."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, 'w') as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            if not wait:
-                raise RuntimeError('another test-engine.py run holds ' + str(path))
-            print('test-engine: waiting for another test-engine.py run to finish', flush=True)
-            fcntl.flock(handle, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
-
 def memory_report(name, peak, stat, events):
-    """One line from cgroup v2 memory.peak, memory.stat and memory.events. The peak includes page cache, which the
-    cgroup reclaims at the limit; only OOM kills mean the limit was too small."""
-    fields = lambda text: dict(line.split() for line in text.splitlines() if len(line.split()) == 2)
-    anon, events = int(fields(stat)['anon']), fields(events)
-    return (f'fixture memory {name}: peak {int(peak) // 1048576} MiB incl. page cache of {MEMORY_LIMIT_MIB[name]} MiB limit, '
-            f'process memory {anon // 1048576} MiB at the end, limit reached {events["max"]} times, OOM kills {events["oom_kill"]}')
+    return dbfix.memory_report(name, peak, stat, events, limits=MEMORY_LIMIT_MIB)
 
 def report_peaks(containers):
-    """Print each fixture's memory against its limit; best effort."""
-    for container in containers:
-        files = [subprocess.run(['docker','exec',container,'cat','/sys/fs/cgroup/'+f],capture_output=True,text=True)
-                 for f in ('memory.peak','memory.stat','memory.events')]
-        if all(f.returncode == 0 for f in files):
-            try:
-                print(memory_report(container.rsplit('-', 1)[1], *(f.stdout for f in files)), flush=True)
-            except (KeyError, ValueError):
-                pass
+    dbfix.report_peaks(containers, limits=MEMORY_LIMIT_MIB)
 
 def main():
     run('docker', 'ps', '--format', '{{.Names}} {{.Status}}')
-    lock = os.environ.get('DBM_TEST_ENGINE_LOCK', str(Path.home()/'.cache'/'dbmanager-test-engine.lock'))
-    with host_lock(lock):
-        free = wait_for_memory(docker_vm_available_mib, timeout=int(os.environ.get('DBM_TEST_MEMORY_WAIT_S', '1800')))
+    with host_lock():
+        free = wait_for_memory(docker_vm_available_mib, timeout=memory_wait_seconds())
         print(f'test-engine: {free} MiB available on the Docker host, fixture limits {sum(MEMORY_LIMIT_MIB.values())} MiB', flush=True)
         run_fixtures()
 
