@@ -60,6 +60,8 @@ Nächste konkrete Schritte der PWA-Linie (Reihenfolge nicht bindend, nichts davo
 2. Erledigt 03.12.2026: Browser-Echtläufe gegen MySQL und MariaDB für Import und Mehrzeilenaktionen (Web `66516f7`), Exportformate,
    Partitionen, Wartung und Konten (Web `a1ba928`, gegen `DBM_EMBEDDED=1`). Rest: PostgreSQL-Rollen im Browser, Exportwizard-Grundformate
    gegen MySQL/MariaDB, Indizes/Suche/Programme jenseits von SQLite.
+   04.12.2026: Exportwizard-Echtlauf (SQL-Dump mit Rückspielen über mysql/mariadb) für MySQL/MariaDB erweitert,
+   Web-Branch `test/echtlauf-exportwizard-mysql` (`e7acfe0`), Lauf steht aus. Engine-Fixtures sind seit `1561fca` OOM-fest (siehe STATUS).
 3. PMA-DUMP-001 (Trigger, Routinen, Events im Dump) mit W-P19-Objekten schließen; ODS/ODT/Word/PDF-Export und ODS/XML/MediaWiki-Import nach Bibliotheksentscheidung (E8).
 4. Offene Pakete: W-P20 Konfigurationsspeicher, W-P21 bis W-P25, W-P30, W-P31, anschließend W-P32 Paritätsaudit; schreibende Serververwaltung und
    Replikationssteuerung nur mit Plan/Bestätigung und isoliertem Testpaar (E9).
