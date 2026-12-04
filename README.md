@@ -183,7 +183,7 @@ verwenden nur eigene Wegwerfressourcen; Voraussetzungen und Grenzen stehen in
 Fixture-Datenbanken laufen sparsam konfiguriert (MySQL ohne Performance-Schema, 64-MiB-Puffer) mit harter
 Speichergrenze je Container (zusammen 1408 MiB), der Lauf wartet bis zu 30 min (`DBM_TEST_MEMORY_WAIT_S`) auf
 768 MiB freien Speicher im Docker-Host, und je Rechner läuft höchstens ein Fixture-Satz gleichzeitig
-(Sperrdatei `~/.cache/dbmanager-test-engine.lock`). Am Ende meldet er den Spitzenverbrauch je Fixture.
+(Sperrdatei `~/.cache/dbmanager-test-engine.lock`). Am Ende meldet er je Fixture Spitze (mit Seitencache), Prozessspeicher und OOM-Kills.
 
 Ein bloßes `go test -v ./...` überspringt absichtlich rund 180 Tests (Stand 04.12.2026: 179 von 804).
 Etwa 173 davon brauchen eine Wegwerf-Datenbank: MySQL, MariaDB oder PostgreSQL mit TLS, sowie die

@@ -77,6 +77,14 @@ class FixtureMemory(unittest.TestCase):
         self.assertIn('346 MiB', message)
         self.assertIn(str(engine.REQUIRED_FREE_MIB) + ' MiB', message)
 
+    def test_memory_report_separates_page_cache_from_process_memory(self):
+        # memory.peak counts the page cache that the cgroup reclaims at its limit; "512 of 512 MiB" alone looked like
+        # an OOM risk although no process was killed (CI run of 524ae42).
+        line = engine.memory_report('mysql', '536870912\n', 'anon 220200960\nfile 300000000\n',
+                                    'low 0\nhigh 0\nmax 42\noom 0\noom_kill 0\n')
+        self.assertEqual(line, 'fixture memory mysql: peak 512 MiB incl. page cache of 512 MiB limit, '
+                               'process memory 210 MiB at the end, limit reached 42 times, OOM kills 0')
+
     def test_only_one_fixture_set_per_host(self):
         import tempfile
         with tempfile.TemporaryDirectory() as directory:

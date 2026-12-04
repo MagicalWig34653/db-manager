@@ -129,13 +129,24 @@ def host_lock(path, wait=True):
         finally:
             fcntl.flock(handle, fcntl.LOCK_UN)
 
+def memory_report(name, peak, stat, events):
+    """One line from cgroup v2 memory.peak, memory.stat and memory.events. The peak includes page cache, which the
+    cgroup reclaims at the limit; only OOM kills mean the limit was too small."""
+    fields = lambda text: dict(line.split() for line in text.splitlines() if len(line.split()) == 2)
+    anon, events = int(fields(stat)['anon']), fields(events)
+    return (f'fixture memory {name}: peak {int(peak) // 1048576} MiB incl. page cache of {MEMORY_LIMIT_MIB[name]} MiB limit, '
+            f'process memory {anon // 1048576} MiB at the end, limit reached {events["max"]} times, OOM kills {events["oom_kill"]}')
+
 def report_peaks(containers):
-    """Print each fixture's peak memory (cgroup v2 memory.peak) against its limit; best effort."""
+    """Print each fixture's memory against its limit; best effort."""
     for container in containers:
-        name = container.rsplit('-', 1)[1]
-        result = subprocess.run(['docker','exec',container,'cat','/sys/fs/cgroup/memory.peak'],capture_output=True,text=True)
-        if result.returncode == 0 and result.stdout.strip().isdigit():
-            print(f'fixture memory peak {name}: {int(result.stdout) // 1048576} MiB of {MEMORY_LIMIT_MIB[name]} MiB', flush=True)
+        files = [subprocess.run(['docker','exec',container,'cat','/sys/fs/cgroup/'+f],capture_output=True,text=True)
+                 for f in ('memory.peak','memory.stat','memory.events')]
+        if all(f.returncode == 0 for f in files):
+            try:
+                print(memory_report(container.rsplit('-', 1)[1], *(f.stdout for f in files)), flush=True)
+            except (KeyError, ValueError):
+                pass
 
 def main():
     run('docker', 'ps', '--format', '{{.Names}} {{.Status}}')
