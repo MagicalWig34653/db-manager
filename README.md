@@ -179,6 +179,14 @@ Container-, Engine- und Browserintegrationstests (`scripts/test-deployment.py`,
 verwenden nur eigene Wegwerfressourcen; Voraussetzungen und Grenzen stehen in
 [EINRICHTUNG.md](EINRICHTUNG.md).
 
+Ein bloßes `go test -v ./...` überspringt absichtlich rund 180 Tests (Stand 04.12.2026: 179 von 804).
+Etwa 173 davon brauchen eine Wegwerf-Datenbank: MySQL, MariaDB oder PostgreSQL mit TLS, sowie die
+Zustandsdatenbank. Diese Tests laufen erst in den Skripten `scripts/test-*.py`: Jedes Skript startet die
+Container, setzt `DBM_TEST_*` und ruft `go test -run` auf. Das sind dieselben Befehle wie in den
+CI-Workflows unter `.github/workflows/`. Die übrigen 6 Skips sind Opt-in-Prüfungen: 64-MiB-Stress
+(`DBM_IMPORT_STRESS=1`), Speichermessung (`DBM_REREVIEW_HEAP=1`), Differenzkorpus (`DBM_DIFF_OUT`)
+und eine Serverfunktion ohne SQLite-Gegenstück.
+
 ## Mitwirken
 
 Vor Änderungen [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) und den
