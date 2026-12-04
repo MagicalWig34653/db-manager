@@ -53,7 +53,9 @@ def main():
                     raise RuntimeError('Disposable database startup failed: '+name)
                 bindings=json.loads(subprocess.check_output(['docker','inspect',container],text=True))[0]['NetworkSettings']['Ports']
                 environment['DBM_TEST_'+name.upper()+'_PORT']=bindings[str(port)+'/tcp'][0]['HostPort']
-            run('go','test','-count=1','-v','./internal/database',env=environment,cwd=ROOT)
+            # The whole live package needs about 390 s on an idle CI runner (TestLargeImportLiveMemoryBudget alone
+            # about 170 s), already 65 % of go test's 10 min default; a loaded host exceeded it without any hang.
+            run('go','test','-count=1','-timeout','30m','-v','./internal/database',env=environment,cwd=ROOT)
         finally:
             for container in reversed(owned):
                 subprocess.run(['docker','rm','-f','-v',container],stdout=subprocess.DEVNULL,check=True)
