@@ -30,5 +30,6 @@ jobs:
         run: |
           go test -race -count=1 ./...
           go vet ./...
+          python3 scripts/test-engine-memory.py
           python3 scripts/test-engine.py
           python3 scripts/test-engine-container.py
