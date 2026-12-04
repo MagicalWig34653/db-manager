@@ -1,5 +1,18 @@
 # Tatsächlicher Projektstand
 
+## Engine-Fixtures in geteilter Docker-VM stabil (04.12.2026)
+
+`scripts/test-engine.py` brach in der Validierung von `962168f` ab: Die MySQL-Fixture wurde vom OOM-Killer beendet
+(exit 137, OOMKilled=true). Ursache war die Umgebung: In der Colima-VM (4 GiB) belegten Datenbank-Container anderer
+Projekte rund 2,9 GiB, und die vier Fixture-Server liefen mit den Standardwerten der Images, ohne Speichergrenze.
+Seit PR #6 (`1561fca`) laufen sie sparsam: MySQL ohne Performance-Schema und mit 64-MiB-Puffern, harte Grenze je
+Container (zusammen 1408 MiB). Der Lauf startet erst bei 768 MiB freiem Speicher im Docker-Host und hält mit einer
+Sperrdatei höchstens einen Fixture-Satz je Rechner. Am Ende meldet er je Fixture Spitze, Prozessspeicher und OOM-Kills.
+Geprüft: Unit-Test `scripts/test-engine-memory.py` (vor dem Fix rot), CI grün. In der CI lief `./internal/database` mit
+den neuen Fixtures 378 s und 484 s ohne OOM-Kill (Prozessspeicher am Ende: MySQL 266 MiB, MariaDB 193 MiB).
+Ein lokaler Lauf in der Colima-VM ist eingereiht, aber wegen der vollen Rechner-Warteschlange (sparsam) noch nicht
+gelaufen. Die übrigen Paketskripte nutzen weiter `scripts/dbfix.py` mit den Standardwerten der Images.
+
 ## Einmal-Plan-Ledger persistent und instanzübergreifend (03.12.2026)
 
 Bestätigte CSV-Import- und Kopierpläne bleiben nach Neustart und auf anderen Instanzen verbraucht
