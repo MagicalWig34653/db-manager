@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -244,16 +245,32 @@ func TestSQLiteImportCSVOptions(t *testing.T) {
 func TestSQLiteImportSQLCancellation(t *testing.T) {
 	e := testEngine(t)
 	c := sqliteConnection()
-	ctx := context.Background()
 	execute(t, e, c, "CREATE TABLE p12_cancel(id INTEGER)")
-	r := core.ImportRequest{Connection: c, Format: "sql", Confirm: &dbplan.Confirmation{Action: "import_sql"}, TimeoutMS: 30}
-	got, err := e.ExecuteImport(ctx, r, core.ImportBytes([]byte("WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n) SELECT sum(x) FROM n; INSERT INTO p12_cancel VALUES(1)")), nil)
-	if err != nil || got.Outcome != "outcome_unknown" || got.Statements[0].ErrorCode != "query_canceled" || got.Statements[1].Outcome != "not_executed" {
-		t.Fatalf("deadline %#v %v", got, err)
+	file := []byte("WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n) SELECT sum(x) FROM n; INSERT INTO p12_cancel VALUES(1)")
+	// The deadline covers the whole import, opening the connection included. On a loaded host a short
+	// deadline can expire before the first statement starts; that outcome is checked as well (nothing ran),
+	// then the budget grows until the deadline lands inside the endless first statement.
+	for _, timeout := range []int{30, 300, 3000, 30000} {
+		r := core.ImportRequest{Connection: c, Format: "sql", Confirm: &dbplan.Confirmation{Action: "import_sql"}, TimeoutMS: timeout}
+		got, err := e.ExecuteImport(context.Background(), r, core.ImportBytes(file), nil)
+		if n := execute(t, e, c, "SELECT count(*) FROM p12_cancel").Results[0].Rows[0][0].Value; n != "0" {
+			t.Fatalf("canceled remainder executed (%d ms)", timeout)
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			continue // expired while connecting
+		}
+		if err == nil && len(got.Statements) == 2 && got.Statements[0].Outcome == "not_executed" {
+			if got.Outcome != "outcome_unknown" || got.Processed != 0 || got.Statements[1].Outcome != "not_executed" {
+				t.Fatalf("deadline before the first statement %#v", got)
+			}
+			continue // expired between connecting and the first statement
+		}
+		if err != nil || got.Outcome != "outcome_unknown" || got.Statements[0].ErrorCode != "query_canceled" || got.Statements[1].Outcome != "not_executed" {
+			t.Fatalf("deadline %#v %v", got, err)
+		}
+		return
 	}
-	if n := execute(t, e, c, "SELECT count(*) FROM p12_cancel").Results[0].Rows[0][0].Value; n != "0" {
-		t.Fatal("canceled remainder executed")
-	}
+	t.Fatal("the deadline never reached the running first statement")
 }
 func TestSQLiteImportErrorsAndBounds(t *testing.T) {
 	e := testEngine(t)
