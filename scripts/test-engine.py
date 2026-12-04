@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import signal
 import subprocess
 import tempfile
 import time
@@ -13,6 +14,44 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
+
+def stopped(containers):
+    """Fixture containers that are no longer running, with exit code and OOM flag."""
+    dead = []
+    for container in containers:
+        state = json.loads(subprocess.check_output(['docker', 'inspect', '-f', '{{json .State}}', container], text=True))
+        if not state.get('Running'):
+            dead.append(f"{container}: exit {state.get('ExitCode')}, OOMKilled={state.get('OOMKilled')}")
+    return dead
+
+def run_watched(args, containers, poll=10, **kwargs):
+    """Run the tests, but stop at once when a fixture database dies.
+
+    A database killed under the tests (for example by the Docker VM's OOM killer when the VM is shared with other
+    database containers) otherwise turns every later live test into a connection failure or a hang until the go test
+    timeout, which looks like a product bug. Exit 137 without OOMKilled=true is a SIGKILL from outside the container,
+    typically the VM's global OOM killer (see dmesg in the VM)."""
+    process = subprocess.Popen(args, start_new_session=True, **kwargs)
+    dead = []
+    while True:
+        try:
+            process.wait(timeout=poll)
+        except subprocess.TimeoutExpired:
+            pass
+        dead = stopped(containers)
+        if process.returncode is not None or dead:
+            break
+    if process.returncode is None:
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+    if dead:
+        raise RuntimeError('Test environment failure: fixture database stopped during the run: ' + '; '.join(dead))
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, args)
 
 def main():
     run('docker', 'ps', '--format', '{{.Names}} {{.Status}}')
@@ -55,7 +94,7 @@ def main():
                 environment['DBM_TEST_'+name.upper()+'_PORT']=bindings[str(port)+'/tcp'][0]['HostPort']
             # The whole live package needs about 390 s on an idle CI runner (TestLargeImportLiveMemoryBudget alone
             # about 170 s), already 65 % of go test's 10 min default; a loaded host exceeded it without any hang.
-            run('go','test','-count=1','-timeout','30m','-v','./internal/database',env=environment,cwd=ROOT)
+            run_watched(['go','test','-count=1','-timeout','30m','-v','./internal/database'],owned,env=environment,cwd=ROOT)
         finally:
             for container in reversed(owned):
                 subprocess.run(['docker','rm','-f','-v',container],stdout=subprocess.DEVNULL,check=True)
