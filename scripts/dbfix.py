@@ -183,7 +183,8 @@ def report_peaks(containers, limits=MEMORY_LIMIT_MIB):
 
 def ready_command(name, container):
     if name == 'postgres':
-        return ['docker', 'exec', container, 'pg_isready', '-U', 'postgres', '-d', 'probe']
+        # TCP, not the socket: the image's temporary bootstrap server listens on the socket only.
+        return ['docker', 'exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'probe']
     admin = 'mysqladmin' if name == 'mysql' else 'mariadb-admin'
     ssl = '--ssl-mode=REQUIRED' if name == 'mysql' else '--skip-ssl'
     return ['docker', 'exec', container, admin, ssl, '--protocol=tcp', '--host=127.0.0.1', '--user=root',
