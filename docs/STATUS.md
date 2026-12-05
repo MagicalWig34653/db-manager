@@ -11,7 +11,15 @@ Sperrdatei höchstens einen Fixture-Satz je Rechner. Am Ende meldet er je Fixtur
 Geprüft: Unit-Test `scripts/test-engine-memory.py` (vor dem Fix rot), CI grün. In der CI lief `./internal/database` mit
 den neuen Fixtures 378 s und 484 s ohne OOM-Kill (Prozessspeicher am Ende: MySQL 266 MiB, MariaDB 193 MiB).
 Ein lokaler Lauf in der Colima-VM ist eingereiht, aber wegen der vollen Rechner-Warteschlange (sparsam) noch nicht
-gelaufen. Die übrigen Paketskripte nutzen weiter `scripts/dbfix.py` mit den Standardwerten der Images.
+gelaufen.
+
+Nachtrag 05.12.2026: Die Validierung von `2855f1b` war nur teilweise grün (179 von 804 Tests übersprungen). Die
+übersprungenen Tests sind die Live-Tests, die eine Wegwerf-Datenbank brauchen; der Standardbefehl `go test -v ./...`
+startet keine. Sie laufen nur über die Paketskripte `scripts/test-*.py` (im Orchestrator `testbefehl_db`). Damit diese
+in der geteilten Colima-VM nicht wie `test-engine.py` vom OOM-Killer getroffen werden, startet jetzt auch
+`scripts/dbfix.py` alle Fixtures sparsam mit harter Speichergrenze, wartet auf freien VM-Speicher, nutzt dieselbe
+Sperrdatei wie `test-engine.py` (prozessintern wiedereintrittsfähig) und meldet am Ende den Speicher je Fixture.
+Geprüft: `scripts/test-engine-memory.py` (vor dem Fix rot).
 
 ## Einmal-Plan-Ledger persistent und instanzübergreifend (03.12.2026)
 
