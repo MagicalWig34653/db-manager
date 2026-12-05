@@ -196,6 +196,11 @@ CI-Workflows unter `.github/workflows/`. Die übrigen 6 Skips sind Opt-in-Prüfu
 (`DBM_IMPORT_STRESS=1`), Speichermessung (`DBM_REREVIEW_HEAP=1`), Differenzkorpus (`DBM_DIFF_OUT`)
 und eine Serverfunktion ohne SQLite-Gegenstück.
 
+`python3 scripts/test-go-live.py` führt die ganze Suite (`go test -v ./...`, Pakete nacheinander) einmal mit allen
+Wegwerf-Datenbanken aus, also auch die sonst übersprungenen Live-Tests. Es startet MySQL, MariaDB, PostgreSQL und eine
+eigene MariaDB als Zustandsdatenbank über `scripts/dbfix.py` und schlägt fehl, wenn 20 % oder mehr Tests übersprungen
+werden. Dieser Befehl eignet sich als Testbefehl einer Validierung; er braucht Docker und läuft rund 10 Minuten.
+
 ## Mitwirken
 
 Vor Änderungen [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) und den
