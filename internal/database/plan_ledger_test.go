@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/MagicalWig34653/db-manager/internal/core"
+	"github.com/MagicalWig34653/db-manager/internal/sqlitesandbox"
 )
 
 // The single-use plan ledger must survive a restart and be shared by every
@@ -177,6 +178,9 @@ func TestMain(m *testing.M) {
 	if spec := os.Getenv(ledgerHelperEnv); spec != "" {
 		os.Exit(runLedgerHelper(spec))
 	}
+	// The suite makes thousands of single-row SQLite commits; fsync made it take
+	// minutes and overran the default 10 minute test timeout under machine load.
+	sqlitesandbox.DisableFsyncForTests()
 	os.Exit(m.Run())
 }
 

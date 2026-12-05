@@ -414,3 +414,36 @@ func TestIndexXInfoNarrowReadOnlyAllowlist(t *testing.T) {
 		t.Fatalf("bound metadata argument was interpreted %d %v", count, err)
 	}
 }
+
+// Test suites that write thousands of single-row commits are bound by fsync,
+// which stalls for minutes when the machine is under I/O load. Durability is
+// the default; only DisableFsyncForTests removes it, and data stays readable.
+func TestFsyncIsDefaultAndCanBeDisabledForTests(t *testing.T) {
+	commit := func() int64 {
+		before := fsyncCalls.Load()
+		db, cleanup, err := Open(t.TempDir(), "probe")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer cleanup()
+		defer db.Close()
+		for _, sql := range []string{"CREATE TABLE items(id INTEGER)", "INSERT INTO items VALUES(1)"} {
+			if _, err := db.Exec(sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var n int
+		if err := db.QueryRow("SELECT count(*) FROM items").Scan(&n); err != nil || n != 1 {
+			t.Fatalf("rows %d %v", n, err)
+		}
+		return fsyncCalls.Load() - before
+	}
+	if commit() == 0 {
+		t.Fatal("default sandbox must fsync commits")
+	}
+	DisableFsyncForTests()
+	defer enableFsync()
+	if got := commit(); got != 0 {
+		t.Fatalf("fsync disabled for tests, but %d calls happened", got)
+	}
+}
