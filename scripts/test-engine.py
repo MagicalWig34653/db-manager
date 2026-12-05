@@ -14,7 +14,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dbfix  # noqa: E402
 from dbfix import (MARIADB_LEAN, REQUIRED_FREE_MIB, TLS, available_mib, docker_vm_available_mib,  # noqa: E402,F401
-                   host_lock, memory_wait_seconds, wait_for_memory)
+                   host_lock, memory_wait_seconds, ready_command, wait_for_memory)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -118,9 +118,7 @@ def run_fixtures():
                 run('docker','cp',str(fixture),container+':/fixture',stdout=subprocess.DEVNULL)
                 run('docker','start',container,stdout=subprocess.DEVNULL)
                 for _ in range(120):
-                    if name=='postgres': check=['docker','exec',container,'pg_isready','-U','postgres','-d','probe']
-                    else: check=['docker','exec',container,'mysqladmin' if name=='mysql' else 'mariadb-admin','--ssl-mode=REQUIRED' if name=='mysql' else '--skip-ssl','--protocol=tcp','--host=127.0.0.1','--user=root','--password=public-b1-fixture','ping']
-                    if subprocess.run(check,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0: break
+                    if subprocess.run(ready_command(name, container),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0: break
                     time.sleep(.5)
                 else:
                     run('docker','logs','--tail','25',container)
