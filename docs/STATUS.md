@@ -21,6 +21,11 @@ in der geteilten Colima-VM nicht wie `test-engine.py` vom OOM-Killer getroffen w
 Sperrdatei wie `test-engine.py` (prozessintern wiedereintrittsfähig) und meldet am Ende den Speicher je Fixture.
 Geprüft: `scripts/test-engine-memory.py` (vor dem Fix rot).
 
+Die Validierung von `0eb0aea` war erneut nur teilweise grün (179 von 804 übersprungen), weil sie weiter
+`go test -v ./...` ohne Datenbank ausführt. Neu ist `scripts/test-go-live.py`: Es führt genau diese Suite einmal mit
+allen Wegwerf-Datenbanken aus (eigene MariaDB als Zustandsdatenbank) und schlägt bei 20 % oder mehr übersprungenen
+Tests fehl; CI-Workflow `go-live.yml`. Als Testbefehl der Validierung eingetragen, laufen die Live-Tests dort wirklich.
+
 ## Einmal-Plan-Ledger persistent und instanzübergreifend (03.12.2026)
 
 Bestätigte CSV-Import- und Kopierpläne bleiben nach Neustart und auf anderen Instanzen verbraucht
