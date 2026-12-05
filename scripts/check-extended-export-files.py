@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Independently parse real W-P28 output files (php, PyYAML, ElementTree, json, html)
+"""Independently parse real W-P28 output files (php, json for the YAML flow style, PyYAML when installed, ElementTree, json, html)
 and compare their typed cells with the CodeGen JSON-lines of the same export.
 
 Usage: check-extended-export-files.py DIR   (files named placeholder-<driver>.<format>)
@@ -14,7 +14,10 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-import yaml
+try:  # optional second opinion; the check must also pass with the standard library only (python3 -I)
+    import yaml
+except ImportError:
+    yaml = None
 
 SUFFIX = {'xml': '</export>\n', 'yaml': '}\n', 'latex': '% DBMANAGER EXPORT COMPLETE\n',
           'latex-longtable': '% DBMANAGER EXPORT COMPLETE\n',
@@ -29,8 +32,11 @@ def cells_codegen(text):
 
 
 def cells_yaml(text):
-    doc = yaml.safe_load(text)
-    assert doc['complete'] is True and doc == json.loads(text)
+    # The YAML export is written in flow style, which is valid JSON (YAML 1.2 is a JSON superset).
+    doc = json.loads(text)
+    if yaml is not None:
+        assert yaml.safe_load(text) == doc
+    assert doc['complete'] is True
     return doc['tables'][0]['rows']
 
 
