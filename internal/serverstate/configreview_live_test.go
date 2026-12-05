@@ -216,7 +216,8 @@ func TestReviewLiveMigration2(t *testing.T) {
 	// 2. Crash after statement 1 of 2: config_owners exists, no schema_migrations row for v2.
 	f.exec(t, "CREATE TABLE "+cfg.Database+".config_owners (owner_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY, created_at DATETIME(6) NOT NULL DEFAULT UTC_TIMESTAMP(6)) ENGINE=InnoDB")
 	report, err := Migrate(ctx, cfg, MigrateOptions{})
-	if err != nil || len(report.Applied) != 1 || report.Applied[0] != 2 {
+	// Resuming completes v2 and then every later migration (v3 plan ledger since 03.12.2026).
+	if err != nil || len(report.Applied) != LatestVersion()-1 || report.Applied[0] != 2 || report.Current != LatestVersion() {
 		t.Fatalf("resume after partial v2: %+v %v", report, err)
 	}
 	if err = openStore(t, cfg).WaitReady(ctx, 3*time.Second); err != nil {

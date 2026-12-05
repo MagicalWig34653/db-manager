@@ -199,7 +199,8 @@ func TestMigrationWaitsForLockAndTimesOut(t *testing.T) {
 	}
 	select {
 	case report := <-done:
-		if len(report.Applied) != 1 {
+		// Nothing ran while the lock was held, so the waiter applies every migration.
+		if len(report.Applied) != LatestVersion() {
 			t.Fatalf("waiter result %+v", report)
 		}
 	case <-time.After(15 * time.Second):
