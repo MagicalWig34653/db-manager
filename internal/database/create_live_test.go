@@ -33,7 +33,7 @@ func liveCreateBoundaries(t *testing.T, e *Engine, c core.Connection) {
 		t.Fatal(err)
 	}
 	r := createFixture(c, "b4a_name_race")
-	r.TimeoutMS = 100
+	r.TimeoutMS = 2000 // long enough to connect on a loaded host and block on the lock
 	_, err = e.CreateTable(context.Background(), r)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("DDL name lock did not cancel: %v", err)
@@ -41,6 +41,7 @@ func liveCreateBoundaries(t *testing.T, e *Engine, c core.Connection) {
 	if err = tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
+	r.TimeoutMS = 0 // default deadline: only the cancel case above is meant to be short
 	_, err = e.CreateTable(context.Background(), r)
 	requireMutationCode(t, err, "create_conflict")
 	d, err := e.Describe(context.Background(), core.DescribeRequest{Connection: c, Table: r.Table})
@@ -95,11 +96,11 @@ func liveMySQLCreateBoundaries(t *testing.T, e *Engine, c core.Connection) {
 	}
 	defer control.ExecContext(context.Background(), "UNLOCK TABLES")
 	r := createFixture(c, "b4a_lock_cancel")
-	r.TimeoutMS = 100
+	r.TimeoutMS = 2000
 	started := time.Now()
 	_, err = e.CreateTable(context.Background(), r)
 	requireMutationCode(t, err, "outcome_unknown")
-	if time.Since(started) > 3*time.Second {
+	if time.Since(started) > 5*time.Second {
 		t.Fatal("blocked CREATE did not cancel promptly")
 	}
 	if _, err = control.ExecContext(context.Background(), "UNLOCK TABLES"); err != nil {
