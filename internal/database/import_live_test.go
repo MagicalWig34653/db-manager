@@ -56,10 +56,10 @@ func TestLiveImport(t *testing.T) {
 				t.Fatal("restore readback", n)
 			}
 			routine := "DELIMITER //\nCREATE PROCEDURE p12_proc() BEGIN INSERT INTO p12_sql VALUES(2,'routine'); END//\nDELIMITER ;\nCALL p12_proc();"
-			sleep := "SELECT SLEEP(5)"
+			sleep := "SELECT SLEEP(10)"
 			if c.Driver == "postgres" {
 				routine = "CREATE FUNCTION p12_fn() RETURNS void LANGUAGE plpgsql AS $body$ BEGIN INSERT INTO p12_sql VALUES(2,'routine'); END $body$; SELECT p12_fn();"
-				sleep = "SELECT pg_sleep(5)"
+				sleep = "SELECT pg_sleep(10)"
 			}
 			got, err = e.ExecuteImport(ctx, r, core.ImportBytes([]byte(routine)), nil)
 			if err != nil || got.Outcome != "completed" {
@@ -69,7 +69,9 @@ func TestLiveImport(t *testing.T) {
 				t.Fatal("routine readback", n)
 			}
 			timed := r
-			timed.TimeoutMS = 30
+			// The deadline covers the whole import, including the TLS connection. 30 ms expired during connect on a
+			// loaded host (validation of ad7bd0c), so the import failed before the statement it is meant to cancel.
+			timed.TimeoutMS = 2000
 			got, err = e.ExecuteImport(ctx, timed, core.ImportBytes([]byte(sleep+";INSERT INTO p12_sql VALUES(3,'canceled')")), nil)
 			if err != nil || got.Statements[0].ErrorCode != "query_canceled" || got.Statements[1].Outcome != "not_executed" {
 				t.Fatalf("timeout %#v %v", got, err)
