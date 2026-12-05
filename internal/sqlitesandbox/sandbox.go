@@ -21,6 +21,17 @@ import (
 var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 var nextVFS atomic.Uint64
 
+// fsyncCalls counts file syncs that reached the operating system.
+var fsyncCalls atomic.Int64
+var fsyncDisabled atomic.Bool
+
+// DisableFsyncForTests makes commits skip fsync for the rest of the process.
+// Only test binaries whose runtime is fsync-bound call it; they must not test
+// crash durability. Production code never does, so durability stays the default.
+func DisableFsyncForTests() { fsyncDisabled.Store(true) }
+
+func enableFsync() { fsyncDisabled.Store(false) }
+
 // Open limits SQL to a single database and rollback journal under root.
 // The experimental VFS requires exclusive ownership of the database volume.
 func Open(rootPath, id string) (*sql.DB, func(), error) {
@@ -193,6 +204,10 @@ type rootFile struct {
 }
 
 func (f *rootFile) Sync(vfs.SyncFlag) error {
+	if fsyncDisabled.Load() {
+		return nil
+	}
+	fsyncCalls.Add(1)
 	if err := f.File.Sync(); err != nil {
 		return err
 	}
