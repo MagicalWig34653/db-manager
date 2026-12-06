@@ -97,12 +97,14 @@ func TestPlanLedgerConcurrentReplicasSingleWinner(t *testing.T) {
 	}
 }
 
+// Expiry is driven by the database clock, so the test backdates the rows
+// instead of waiting for a short TTL: a wall-clock margin of a few seconds
+// broke under load (a stall between two statements expired fresh rows).
 func TestPlanLedgerExpiresAndPurges(t *testing.T) {
 	f := newFixture(t)
 	cfg := f.migrated(t)
 	store := openStore(t, cfg)
 	l := store.PlanLedger()
-	l.ttl = 3 * time.Second
 	consume(t, l, "old0")
 	if consume(t, l, "old0") {
 		t.Fatal("digest released before the TTL")
@@ -110,7 +112,10 @@ func TestPlanLedgerExpiresAndPurges(t *testing.T) {
 	for i := 1; i < 20; i++ {
 		consume(t, l, fmt.Sprintf("old%d", i))
 	}
-	time.Sleep(l.ttl + 500*time.Millisecond)
+	age := fmt.Sprintf("UPDATE plan_ledger SET consumed_at = UTC_TIMESTAMP(6) - INTERVAL %d MICROSECOND", (l.ttl + time.Minute).Microseconds())
+	if _, err := store.db.Exec(age); err != nil {
+		t.Fatal(err)
+	}
 	if used, _ := l.Consumed(context.Background(), "old0"); used {
 		t.Fatal("expired digest still reported as consumed")
 	}
