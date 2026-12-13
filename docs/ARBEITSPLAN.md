@@ -58,10 +58,9 @@ Nächste konkrete Schritte der PWA-Linie (Reihenfolge nicht bindend, nichts davo
 1. Unabhängige Nachprüfung des B1-Fixes `9f73efa` und der Re-Review-Punkte N1 (Importspeicher: Streaming oder dokumentiertes Containerlimit), N2, N3;
    danach Entscheidung über ADR-W-P12 (derzeit Vorschlag).
 2. Erledigt 03.12.2026: Browser-Echtläufe gegen MySQL und MariaDB für Import und Mehrzeilenaktionen (Web `66516f7`), Exportformate,
-   Partitionen, Wartung und Konten (Web `a1ba928`, gegen `DBM_EMBEDDED=1`). Rest: PostgreSQL-Rollen im Browser, Exportwizard-Grundformate
-   gegen MySQL/MariaDB, Indizes/Suche/Programme jenseits von SQLite.
+   Partitionen, Wartung und Konten (Web `a1ba928`, gegen `DBM_EMBEDDED=1`). Rest: PostgreSQL-Rollen im Browser, Indizes/Suche/Programme jenseits von SQLite.
    04.12.2026: Exportwizard-Echtlauf (SQL-Dump mit Rückspielen über mysql/mariadb) für MySQL/MariaDB erweitert,
-   Web-Branch `test/echtlauf-exportwizard-mysql` (`e7acfe0`), Lauf steht aus. Engine-Fixtures sind seit `1561fca` OOM-fest (siehe STATUS).
+   Web-PR #3 (`8ab8159`): Lauf am 13.12.2026 gegen Backend `5a85370` grün (SQLite, PostgreSQL, MySQL 8.4, MariaDB 12.3; Fix: MySQL-Vergleich maskiert den Zeilenumbruch, `QUOTE()` lässt ihn roh). Engine-Fixtures sind seit `1561fca` OOM-fest (siehe STATUS).
 3. PMA-DUMP-001 (Trigger, Routinen, Events im Dump) mit W-P19-Objekten schließen; ODS/ODT/Word/PDF-Export und ODS/XML/MediaWiki-Import nach Bibliotheksentscheidung (E8).
 4. Offene Pakete: W-P20 Konfigurationsspeicher, W-P21 bis W-P25, W-P30, W-P31, anschließend W-P32 Paritätsaudit; schreibende Serververwaltung und
    Replikationssteuerung nur mit Plan/Bestätigung und isoliertem Testpaar (E9).
