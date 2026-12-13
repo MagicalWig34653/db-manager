@@ -137,9 +137,9 @@ Schließsperre der Schreibdialoge, SQL-Abschlusslexer, Katalog-Texte, Import-Upl
   zusammenführen, löschen, entfernen; Präfix-Stapel), Wartung (4, erstmals mit Runner) und Konten (2, nur MySQL/MariaDB: anlegen,
   GRANT, Passwort, löschen, geprüft über echte Anmeldungen) im Browser gegen MySQL und MariaDB, und zwar gegen die eingebetteten
   Assets (`DBM_EMBEDDED=1`, Backend `b3ebb8c`). Kein Produktfehler gefunden; rote Zwischenläufe waren Lastzeitüberschreitungen
-  (Echtlauf-Fristen daher 30 s/60 s). Weiter offen: PostgreSQL-Rollen im Browser, HASH/KEY/LIST-Partitionen und `coalesce` nur in
-  der Backend-Suite, Exportwizard-Grundformate (SQL-Dump mit Rückspielen) seit 13.12.2026 auch MySQL/MariaDB (Web-PR #3); Indizes, Suche und Programme nur
-  SQLite (Echtläufe der ersten Webwelle). Die Backend-Pakete selbst wurden auf allen vier Systemen live geprüft.
+  (Echtlauf-Fristen daher 30 s/60 s). Weiter offen: HASH/KEY/LIST-Partitionen und `coalesce` nur in
+  der Backend-Suite. Seit 13.12.2026 laufen auch Exportwizard-Grundformate (SQL-Dump mit Rückspielen, Web-PR #3), Indizes (#4),
+  Suche und Programme (#5) sowie PostgreSQL-Rollen im Browser (#6) gegen SQLite, PostgreSQL, MySQL und MariaDB. Die Backend-Pakete selbst wurden auf allen vier Systemen live geprüft.
 - **Serveradministration:** nur lesend (Status, Variablen, Prozesse); Variablen setzen, Prozesse beenden und andere Eingriffe sind nicht umgesetzt.
   **Monitor:** nur lesend; Replikation nur Einzelserver ohne Steuerung (kein Replikationspaar getestet); kein General-Log-Rohtext, nur eingeschränktes EXPLAIN.
 - **Exportformate:** XML, YAML, PHP, LaTeX (tabular/longtable), MediaWiki, Texy, CodeGen-Text sind eigene dokumentierte Profile ohne Bytekompatibilität zu
