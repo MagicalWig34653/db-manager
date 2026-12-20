@@ -214,7 +214,7 @@ def containers(args, certs, root_password, suffix):
             print('Container: migration applied exactly once, both replicas healthy, Bearer mode intact.', flush=True)
 
             # Removing one replica and restarting the other keeps state; no second migration.
-            run(['docker', 'rm', '-f', second])
+            run(['docker', 'rm', '-fv', second])
             run(['docker', 'restart', first])
             wait_until(lambda: healthy(first), 'replica restart', attempts=240)
             assert not any('angewendet' in line for line in migration_lines(first)[-2:]), migration_lines(first)
