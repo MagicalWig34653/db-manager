@@ -44,6 +44,9 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 image=ghcr.io/magicalwig34653/db-manager:${DBM_IMAGE_TAG:-latest}
+# Swarm configs are immutable: the content hash in the name lets a changed file roll out.
+HEALTHCHECK_HASH=$(cksum < healthcheck.sh | cut -d' ' -f1); export HEALTHCHECK_HASH
+if [[ -n "${DB_CA_FILE:-}" ]]; then DB_CA_HASH=$(cksum < "$DB_CA_FILE" | cut -d' ' -f1); export DB_CA_HASH; fi
 compose_args=(-c stack.yaml)
 migrate_args=(-c stack.state.yaml)
 services=(app)

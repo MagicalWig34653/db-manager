@@ -170,10 +170,25 @@ step "Zugriff"
 ask DBM_ALLOWED_HOSTS "Hostnamen, unter denen die App aufgerufen wird (ohne Port, kommagetrennt)" "localhost,127.0.0.1,::1" valid_hosts
 ask DBM_PORT "Veröffentlichter Port" 8080 valid_port
 
+# Installs of the former deploy/swarm*.yaml keep their "_v1" secrets: a new server key would orphan the stored state.
+secret_exists() { docker secret inspect "$1" >/dev/null 2>&1; }
+LEGACY_STATE=0
+legacy_secret() { # VAR NEW_DEFAULT OLD_NAME
+  local v="A_$1" e="E_$1"
+  [ -z "${!v+x}${!e+x}" ] || return 1
+  [ "$DRY" = 0 ] && ! secret_exists "$2" && secret_exists "$3" || return 1
+  printf -v "E_$1" '%s' "$3"
+  say "Vorhandenes Secret $3 wird weiterverwendet."
+}
+legacy_secret BOOTSTRAP_TOKEN_SECRET dbmanager_bootstrap_token dbmanager_api_token_v1 || true
+legacy_secret DB_PASSWORD_SECRET dbmanager_db_password dbmanager_state_db_password_v1 || true
+legacy_secret DB_MIGRATE_PASSWORD_SECRET dbmanager_db_migrate_password dbmanager_state_db_migrate_password_v1 || true
+if legacy_secret STATE_SERVER_KEY_SECRET dbmanager_state_server_key dbmanager_state_server_key_v1; then LEGACY_STATE=1; fi
+
 step "Serverzustand (externe MariaDB, optional)"
 ask DB_HOST "Host der MariaDB (leer = lokale Dateien auf dem Knoten)" "" valid_dbhost
 lookup DB_PORT 3306; DB_PORT="$LV"; lookup DB_NAME dbmanager_state; DB_NAME="$LV"; lookup DB_USER dbmanager_runtime; DB_USER="$LV"
-lookup DB_MIGRATE_USER dbmanager_migrate; DB_MIGRATE_USER="$LV"; lookup DB_TLS disable; DB_TLS="$LV"; lookup DB_CA_FILE ""; DB_CA_FILE="$LV"
+lookup DB_MIGRATE_USER dbmanager_migrate; DB_MIGRATE_USER="$LV"; lookup DB_TLS "$([ "$LEGACY_STATE" = 1 ] && echo verify || echo disable)"; DB_TLS="$LV"; lookup DB_CA_FILE ""; DB_CA_FILE="$LV"
 if [ -n "$DB_HOST" ]; then
   ask DB_PORT "Port" "$DB_PORT" valid_port
   ask DB_NAME "Datenbankname" "$DB_NAME" valid_dbname
@@ -184,12 +199,16 @@ if [ -n "$DB_HOST" ]; then
   if [ "$DB_TLS" = verify ]; then ask DB_CA_FILE "Pfad zur privaten CA (leer = System-CAs)" "$DB_CA_FILE" valid_path; else DB_CA_FILE=""; fi
 fi
 
+[ "$LEGACY_STATE" = 0 ] || [ -n "$DB_HOST" ] || die "bisher lag der Zustand in einer externen MariaDB: DB_HOST angeben (früher DBM_STATE_DB_HOST)"
+if [ "$LEGACY_STATE" = 1 ] && [ "$DB_TLS" = verify ] && [ -z "$DB_CA_FILE" ]; then
+  say "Hinweis: Bei einer privaten CA die PEM-Datei als DB_CA_FILE eintragen (das frühere CA-Secret lässt sich nicht auslesen)."
+fi
+
 step "Secrets"
 lookup BOOTSTRAP_TOKEN_SECRET dbmanager_bootstrap_token; BOOTSTRAP_TOKEN_SECRET="$LV"
 lookup DB_PASSWORD_SECRET dbmanager_db_password; DB_PASSWORD_SECRET="$LV"
 lookup DB_MIGRATE_PASSWORD_SECRET dbmanager_db_migrate_password; DB_MIGRATE_PASSWORD_SECRET="$LV"
 lookup STATE_SERVER_KEY_SECRET dbmanager_state_server_key; STATE_SERVER_KEY_SECRET="$LV"
-secret_exists() { docker secret inspect "$1" >/dev/null 2>&1; }
 # Creates the secret from stdin unless it exists; never prints the value.
 create_secret() { # NAME VALUE
   printf '%s' "$2" | docker secret create "$1" - >/dev/null || die "docker secret create $1 fehlgeschlagen"

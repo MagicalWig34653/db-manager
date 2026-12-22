@@ -202,6 +202,12 @@ Alle Variablen stehen in `.env.example`; nur Passwörter, Token und Schlüssel s
 Stackname (`dbmanager`), Volume und Knoten-Label bleiben gleich. Ein Image wird dann über
 `DBM_IMAGE_TAG` gewählt, nicht mehr über `DBM_IMAGE` oder `DBM_TOKEN_SECRET`.
 
+Umstieg mit externer MariaDB: Die Variablen heißen jetzt `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`,
+`DB_MIGRATE_USER` (vorher `DBM_STATE_DB_*`). `setup.sh` verwendet die vorhandenen Secrets `…_v1`
+weiter (vor allem den Serverschlüssel) und setzt dann `DB_TLS=verify`; eine private CA steht als Datei
+in `DB_CA_FILE`. Wer ohne `setup.sh` deployt, trägt `*_SECRET`-Namen und `DB_TLS=verify` selbst in die
+`.env` ein.
+
 Swarm veröffentlicht den Port (`DBM_PORT`, Standard 8080) über das Routing Mesh und damit
 potenziell auf allen Nodes. Netzwerkzugang begrenzen, TLS-Proxy konfigurieren und dessen
 Hostnamen in `DBM_ALLOWED_HOSTS` eintragen. Keine Secrets in Logs oder den Stack einbetten.

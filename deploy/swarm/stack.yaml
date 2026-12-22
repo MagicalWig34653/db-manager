@@ -7,7 +7,6 @@
 services:
   app:
     image: ghcr.io/magicalwig34653/db-manager:${DBM_IMAGE_TAG:-latest}
-    command: [db-manager]
     networks: [internal]
     environment:
       DBM_ALLOWED_HOSTS: ${DBM_ALLOWED_HOSTS:-localhost,127.0.0.1,::1}
@@ -62,6 +61,7 @@ networks:
     attachable: true
 configs:
   healthcheck:
+    name: dbmanager_healthcheck_${HEALTHCHECK_HASH:-0}
     file: ./healthcheck.sh
 secrets:
   bootstrap_token:

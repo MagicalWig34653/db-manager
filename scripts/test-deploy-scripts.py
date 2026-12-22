@@ -67,6 +67,26 @@ class DeployScripts(unittest.TestCase):
         self.assertLess(migration, deploys[1])
         self.assertIn('-c stack.state-app.yaml', calls[deploys[1]])
 
+    def test_setup_keeps_the_secrets_and_tls_of_an_old_state_install(self):
+        docker = self.tmp / 'docker'
+        docker.write_text('#!/usr/bin/env bash\n'
+                          'case "$1 $2 $3" in "info --format {{.Swarm.LocalNodeState}}") echo active ;;\n'
+                          '  "info --format {{.Swarm.ControlAvailable}}") echo true ;;\n'
+                          '  "secret inspect "*) [[ "$3" == *_v1 ]] || exit 1 ;;\n  "secret create "*) exit 1 ;;\nesac\n')
+        docker.chmod(0o755)
+        env_file = self.tmp / '.env'
+        answers = self.tmp / 'answers'
+        answers.write_text('DB_HOST=db.example.org\nDBM_IMAGE_TAG=sha-abc1234\n')
+        subprocess.run(['bash', 'deploy/swarm/setup.sh', '--non-interactive', '--no-deploy', '--skip-checks',
+                        '--env-file', str(env_file), '--answers-file', str(answers), '--tag', 'sha-abc1234'],
+                       cwd=ROOT, check=True, capture_output=True, text=True, timeout=60,
+                       env={**os.environ, 'PATH': f'{self.tmp}:{os.environ["PATH"]}'})
+        text = env_file.read_text()
+        self.assertIn('\nSTATE_SERVER_KEY_SECRET=dbmanager_state_server_key_v1\n', text)
+        self.assertIn('\nDB_TLS=verify\n', text)
+        self.assertIn('\nSTACK=dbmanager\n', text)
+        self.assertIn('s/^STACK=//p', (ROOT / 'deploy/swarm/update.sh').read_text())
+
     def test_deploy_branch_paths_match_the_copied_files(self):
         workflow = (ROOT / '.github/workflows/deploy-branch.yml').read_text()
         files = re.search(r'files="([^"]*)"', workflow).group(1).split()

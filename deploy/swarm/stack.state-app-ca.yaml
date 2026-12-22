@@ -10,4 +10,5 @@ services:
         target: /state-db-ca.pem
 configs:
   state_db_ca:
+    name: dbmanager_state_db_ca_${DB_CA_HASH:-0}
     file: ${DB_CA_FILE:?DB_CA_FILE is required}

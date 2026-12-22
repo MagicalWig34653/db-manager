@@ -71,9 +71,9 @@ fi
 env_incomplete_report "$ENV_FILE" || exit 1
 [ "$DRY" = 1 ] || env_missing_secrets_report "$ENV_FILE" || exit 1
 
-# setup.sh records the stack name as DBM_STACK; --stack wins.
+# setup.sh records the stack name as STACK; --stack wins.
 if [ "$STACK_SET" = 0 ]; then
-  env_stack="$(sed -n 's/^DBM_STACK=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")"
+  env_stack="$(sed -n 's/^STACK=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")"
   if [ -n "$env_stack" ]; then STACK="$env_stack"; fi
   [[ "$STACK" =~ ^[a-z][a-z0-9-]*$ ]] || die "Ungültiger Stack-Name: $STACK"
 fi
