@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The app's side of the server state (only the runtime account). Needs stack.state.yaml for the secrets.
+services:
+  app:
+    environment:
+      DBM_STATE_DB_HOST: ${DB_HOST:?DB_HOST is required for the server state}
+      DBM_STATE_DB_PORT: ${DB_PORT:-3306}
+      DBM_STATE_DB_NAME: ${DB_NAME:-dbmanager_state}
+      DBM_STATE_DB_USER: ${DB_USER:-dbmanager_runtime}
+      DBM_STATE_DB_PASSWORD_FILE: /run/secrets/db_password
+      DBM_STATE_SERVER_KEY_FILE: /run/secrets/state_server_key
+      DBM_STATE_DB_TLS: ${DB_TLS:-disable}
+    secrets:
+      - source: db_password
+        target: db_password
+      - source: state_server_key
+        target: state_server_key

@@ -1,0 +1,24 @@
+# Deploy variables (stack files and scripts). Same columns as config-registry.tsv.
+# Types: int, number, bool, choice, secret, text:<rule> (rule ending in ? allows empty).
+#key	group	type	default	unit	min	max	choices	apply	secret	summary
+DBM_IMAGE_TAG	Image und Zugriff	text:imagetag	latest			128		envOnly	0	Tag des Images ghcr.io/magicalwig34653/db-manager. Besser ein fester Tag (sha-<Commit>); update.sh setzt ihn.
+DBM_PORT	Image und Zugriff	int	8080		1	65535		envOnly	0	Veröffentlichter Ingress-Port (davor gehört ein TLS-Reverse-Proxy).
+DBM_ALLOWED_HOSTS	Image und Zugriff	text:free	localhost,127.0.0.1,::1			1024		envOnly	0	Hostnamen ohne Port, unter denen die App aufgerufen werden darf, kommagetrennt.
+DBM_DB_CA_FILE	Image und Zugriff	text:free?				256		envOnly	0	Pfad im Container zu einer zusätzlichen CA der verwalteten Datenbanken (leer: System-CAs).
+DBM_CPU_LIMIT	Image und Zugriff	number	0	CPUs	0	256		envOnly	0	CPU-Limit der App (0 = unbegrenzt).
+DBM_MEMORY_LIMIT	Image und Zugriff	text:memlimit	0			16		envOnly	0	Speicher-Limit der App, z. B. 512M (0 = unbegrenzt).
+STACK	Image und Zugriff	text:stackname	dbmanager			31		envOnly	0	Name des Swarm-Stacks (Dienste <name>_app, <name>_migrate).
+DB_HOST	Serverzustand (MariaDB)	text:dbhost				253		envOnly	0	Host der externen MariaDB für den Serverzustand (leer: lokale SQLite-Dateien).
+DB_PORT	Serverzustand (MariaDB)	int	3306		1	65535		envOnly	0	Port der MariaDB.
+DB_NAME	Serverzustand (MariaDB)	text:dbident	dbmanager_state			64		envOnly	0	Name der Zustandsdatenbank.
+DB_USER	Serverzustand (MariaDB)	text:dbuser	dbmanager_runtime			64		envOnly	0	Laufzeitbenutzer (nur Lesen und Schreiben).
+DB_MIGRATE_USER	Serverzustand (MariaDB)	text:dbuser	dbmanager_migrate			64		envOnly	0	Benutzer mit Schema-Rechten, nur für den Migrationslauf.
+DB_TLS	Serverzustand (MariaDB)	choice	disable				disable|verify	envOnly	0	Verschlüsselung zur Zustandsdatenbank.
+DB_CA_FILE	Serverzustand (MariaDB)	text:free?				256		envOnly	0	Pfad auf diesem Rechner zur privaten CA der Zustandsdatenbank (nur mit DB_TLS=verify).
+BOOTSTRAP_TOKEN_SECRET	Secret-Namen	text:secretname	dbmanager_bootstrap_token			64		envOnly	0	Name des Swarm-Secrets mit dem Zugriffstoken (nicht der Token).
+DB_PASSWORD_SECRET	Secret-Namen	text:secretname	dbmanager_db_password			64		envOnly	0	Name des Swarm-Secrets mit dem Passwort des Laufzeitbenutzers.
+DB_MIGRATE_PASSWORD_SECRET	Secret-Namen	text:secretname	dbmanager_db_migrate_password			64		envOnly	0	Name des Swarm-Secrets mit dem Passwort des Migrationsbenutzers.
+STATE_SERVER_KEY_SECRET	Secret-Namen	text:secretname	dbmanager_state_server_key			64		envOnly	0	Name des Swarm-Secrets mit dem Serverschlüssel.
+PLACEMENT_CONSTRAINTS	Platzierung	text:free?				500		envOnly	0	Zusätzliche Swarm-Constraints, kommagetrennt, z. B. node.role==worker.
+PLACEMENT_PREFERENCES	Platzierung	text:free?				500		envOnly	0	Verteilung, z. B. node.labels.zone.
+EXCLUDE_LABEL	Platzierung	text:free?				64		envOnly	0	Knoten mit <Label>=true bekommen keine Tasks.

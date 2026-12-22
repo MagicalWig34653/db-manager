@@ -1,0 +1,4 @@
+# Long explanations for settings.sh (--info KEY and the input dialog). Columns: key<TAB>text; \n = line break.
+DBM_ALLOWED_HOSTS	Hostnamen (ohne Port), die im Host-Header erlaubt sind, z. B. db.example.org,localhost.\nOhne den echten Namen lehnt die App Anfragen ab. localhost behalten, sonst kann update.sh die Bereitschaft nicht prüfen.
+DB_HOST	Optional. Mit externer MariaDB liegen Verbindungen und Einmal-Pläne dort; leer bleibt alles in SQLite auf dem Knoten.\nDie Benutzer legt man vorher an (siehe docs/BETRIEB.md).
+DB_TLS	disable: ohne Verschlüsselung (Datenbank im selben internen Netz).\nverify: Zertifikat wird geprüft; für eine private CA DB_CA_FILE setzen.

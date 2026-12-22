@@ -1,0 +1,7 @@
+# Lokale Betriebsdaten, niemals committen
+.env
+.env.bak
+.DS_Store
+deploy/swarm/stack.env
+deploy/swarm/stack.env.bak*
+.env.bak.*
