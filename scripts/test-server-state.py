@@ -81,10 +81,13 @@ def mysql(container, root_password, statement):
 
 
 def render_stack_files():
-    env = os.environ | {'DBM_STATE_DB_HOST': 'state-db'}
-    plain = run(['docker', 'stack', 'config', '-c', 'deploy/swarm.yaml'], cwd=ROOT, env=env)
-    state = run(['docker', 'stack', 'config', '-c', 'deploy/swarm.yaml', '-c', 'deploy/swarm.state.yaml', '-c', 'deploy/swarm.state-migrate.yaml'], cwd=ROOT, env=env)
-    assert 'DBM_STATE' not in plain and 'DBM_STATE_DB_HOST: state-db' in state and 'dbmanager_state_server_key_v1' in state and 'replicas: 1' in state
+    env = os.environ | {'DB_HOST': 'state-db'}
+    def render(*names):
+        files = [arg for name in names for arg in ('-c', name)]
+        return run(['docker', 'stack', 'config', *files], cwd=ROOT / 'deploy' / 'swarm', env=env)
+    plain = render('stack.yaml')
+    state = render('stack.yaml', 'stack.state.yaml', 'stack.state-app.yaml')
+    assert 'DBM_STATE' not in plain and 'DBM_STATE_DB_HOST: state-db' in state and 'dbmanager_state_server_key' in state and 'replicas: 1' in state
     print('Swarm files: merged stack renders (rendering only, no Swarm deployment).', flush=True)
 
 

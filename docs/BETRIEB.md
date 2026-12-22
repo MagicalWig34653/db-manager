@@ -183,24 +183,30 @@ auch ohne benanntes Volume (geprüft mit einem einzelnen Container mit `read_onl
 `/tmp`, `cap_drop ALL`, Token-Datei: Zustand `running`, Healthcheck `healthy`). Das Image
 deklariert `VOLUME /data`, daher legt Docker ohne Eintrag ein anonymes node-lokales Volume an;
 dessen Inhalt geht beim Taskersatz verloren und darf nicht für SQLite genutzt werden. In
-einer Kopie von `deploy/swarm.yaml` dafür den Eintrag `data:/data` unter `volumes:` des Dienstes,
+einer Kopie von `deploy/swarm/stack.yaml` dafür den Eintrag `data:/data` unter `volumes:` des Dienstes,
 den Block `volumes:` auf oberster Ebene und den Placement-Constraint entfernen; dann kann
 der Dienst auf jedem Knoten laufen. Diese Variante ist nicht als Swarm-Stack getestet und
 keine Standardkonfiguration; der Standard bleibt unverändert.
 
 ```sh
-docker pull ghcr.io/magicalwig34653/db-manager:latest   # oder DBM_IMAGE=<Image> setzen
-docker node update --label-add dbmanager.data=true <data-node>
-docker secret create dbmanager_api_token_v1 secrets/api_token
-docker stack deploy --compose-file deploy/swarm.yaml dbmanager
-docker stack services dbmanager
+git clone --branch deploy --depth 1 https://github.com/MagicalWig34653/db-manager.git
+cd db-manager
+deploy/swarm/setup.sh       # fragt ab, schreibt .env, legt Secrets an, labelt den Datenknoten, deployt
+deploy/swarm/update.sh      # neuestes sha-Image; mit externer MariaDB erst Migration, dann Rollout
+deploy/swarm/settings.sh    # Einstellungen ansehen, prüfen und ändern
 ```
 
-Swarm veröffentlicht Port 8080 über das Routing Mesh und damit potenziell auf allen
-Nodes. Netzwerkzugang begrenzen und TLS-Proxy konfigurieren. Keine Secrets in Logs
-oder den Stack einbetten. Rotation über neues versioniertes Secret und
-`DBM_TOKEN_SECRET` mit Stack-Update. Healthcheck und geordneter SIGTERM-Shutdown
-sind im Image enthalten. Mehrere Replikate erfordern gemeinsame Persistenz,
+Alle Variablen stehen in `.env.example`; nur Passwörter, Token und Schlüssel sind Swarm-Secrets
+(`dbmanager_bootstrap_token` ist der Zugriffstoken). Wer den Stack schon mit dem früheren
+`deploy/swarm.yaml` betreibt, setzt `BOOTSTRAP_TOKEN_SECRET=dbmanager_api_token_v1` in der `.env`;
+Stackname (`dbmanager`), Volume und Knoten-Label bleiben gleich. Ein Image wird dann über
+`DBM_IMAGE_TAG` gewählt, nicht mehr über `DBM_IMAGE` oder `DBM_TOKEN_SECRET`.
+
+Swarm veröffentlicht den Port (`DBM_PORT`, Standard 8080) über das Routing Mesh und damit
+potenziell auf allen Nodes. Netzwerkzugang begrenzen, TLS-Proxy konfigurieren und dessen
+Hostnamen in `DBM_ALLOWED_HOSTS` eintragen. Keine Secrets in Logs oder den Stack einbetten.
+Rotation: `settings.sh --secret <KEY>` legt ein neues versioniertes Secret an. Healthcheck und
+geordneter SIGTERM-Shutdown sind enthalten. Mehrere Replikate erfordern gemeinsame Persistenz,
 Session-/Jobkoordination und getestete Konsistenzregeln; der optionale Serverzustand (Abschnitt
 unten) ist dafür erst das Fundament, kein Mehrreplikat-Nachweis.
 
@@ -211,7 +217,7 @@ nur das Fundament (Verbindung, Migration, Feldverschlüsselung, Health, fail clo
 Nutzerfunktion: keine Passkeys, Konten, Teams oder Sessions. Der Standardbetrieb ohne diese
 Variablen ist unverändert (Bearer-Token, kein Serverzustand, `/healthz` liefert `{"status":"ok"}`).
 Die MariaDB ist extern und wird vom Betreiber betrieben; sie ist kein Bestandteil von
-`compose.yaml`/`deploy/swarm.yaml` und kein verteilter Speicher der Anwendung. Sicherung,
+`compose.yaml`/`deploy/swarm/stack.yaml` und kein verteilter Speicher der Anwendung. Sicherung,
 Hochverfügbarkeit und Updates der DB liegen beim Betreiber; es gibt kein HA-Versprechen.
 Der Pool ist vollständig getrennt von den Verbindungen zu verwalteten Zieldatenbanken
 (`DBM_ALLOWED_HOSTS`/`DBM_DB_CA_FILE` gelten dafür nicht und umgekehrt).
@@ -289,13 +295,14 @@ DBM_STATE_DB_HOST=db.internal.example \
 Pfade und Namen lassen sich über `DBM_STATE_DB_PASSWORD_PATH`, `DBM_STATE_SERVER_KEY_PATH`,
 `DBM_STATE_DB_CA_PATH`, `DBM_STATE_DB_NAME`, `DBM_STATE_DB_USER` (und `..._MIGRATE_...`)
 ändern. Das Compose-Netz muss die DB erreichen (gleiches Netz oder erreichbarer Hostname).
-Swarm: `deploy/swarm.state.yaml` (und `swarm.state-migrate.yaml`) nach `swarm.yaml` mergen;
-Secrets vorher als externe Swarm-Secrets `dbmanager_state_db_password_v1`,
-`dbmanager_state_server_key_v1`, `dbmanager_state_db_ca_v1` (Migration:
-`dbmanager_state_db_migrate_password_v1`) anlegen und die DB im Overlay erreichbar machen.
-`swarm.yaml` bleibt auf ein Replikat mit lokalem Volume festgelegt (ADR-0004); das
-Beispiel ändert das nicht und ist nur als gerendertes Stack-Dokument geprüft
-(`docker stack config`), nicht als Swarm-Deployment.
+Swarm: `DB_HOST` in der `.env` schaltet den Serverzustand ein (`setup.sh --reconfigure` fragt
+Benutzer und Passwörter ab und erzeugt den Serverschlüssel). `scripts/swarm-deploy.sh` deployt dann
+zuerst nur den Dienst `migrate` (DDL-Konto), wartet auf den Migrationslauf und rollt erst danach die
+App (nur Laufzeitkonto) aus. Secrets: `dbmanager_db_password`, `dbmanager_db_migrate_password`,
+`dbmanager_state_server_key`. Vorgabe der Server-Vorlage ist `DB_TLS=disable` (Datenbank im internen
+Netz; die Benutzer dann ohne `REQUIRE SSL` anlegen). Mit `DB_TLS=verify` wird das Zertifikat geprüft,
+eine private CA kommt über `DB_CA_FILE` als Swarm-Config. Die Stack-Dateien bleiben auf ein Replikat
+mit lokalem Volume festgelegt (ADR-0004).
 
 Verhalten bei Betrieb und Ausfall:
 

@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [[ "$MAX" =~ ^[1-9][0-9]*$ ]] || { echo "--max needs a positive number" >&2; exit 64; }
-SKIP_PATHS="${CHANGES_SKIP_PATHS:-^(Tests/|web/(tests|e2e)/|\.github/|docs/|scripts/test-)|\.(test|spec)\.[cm]?[jt]s$}"
+SKIP_PATHS="${CHANGES_SKIP_PATHS:-^(tests/|\.github/|docs/|scripts/test-)|_test\.go$|\.(test|spec)\.[cm]?[jt]sx?$}"
 
 markdown() {
   local sha parents subject body date files bullets

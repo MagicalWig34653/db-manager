@@ -43,7 +43,7 @@ gemäß QA-Abstimmung nicht. Enge unabhängige Prüfung des Folgecommits bleibt 
   bereinigten Fehlern. Die Engine ist ausdrücklich ein Platzhalter mit leerer
   Treiberliste; es ist noch keine echte Datenbankabfrage implementiert.
 - [Dockerfile](../../Dockerfile), [Compose](../../compose.yaml),
-  [Swarm-Stack](../../deploy/swarm.yaml), [Betriebsanleitung](../BETRIEB.md),
+  [Swarm-Stack](../../deploy/swarm/stack.yaml), [Betriebsanleitung](../BETRIEB.md),
   [Tokenwerkzeug](../../scripts/create-dev-token.py) und
   [Deploymentprüfung](../../scripts/test-deployment.py).
 - [Backend-CI](../../.github/workflows/backend.yml) für Go und tatsächlichen
