@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 
+import dbfix
 from web_test_support import ROOT, api, redact, register_secret, run, verify_http, verify_image, verify_persistence, wait_until
 
 
@@ -18,6 +19,45 @@ def free_port():
     with socket.socket() as listener:
         listener.bind(('127.0.0.1', 0))
         return listener.getsockname()[1]
+
+
+def load_into(daemon, image, directory):
+    archive = directory / 'image.tar'
+    run(['docker', 'save', '-o', str(archive), image])
+    with archive.open('rb') as source:
+        if subprocess.run(['docker', 'exec', '-i', daemon, 'docker', 'load'], stdin=source, capture_output=True).returncode:
+            raise RuntimeError('Isolated Docker image import failed: ' + image)
+    archive.unlink()
+
+
+def setup(daemon, answers):
+    run(['docker', 'exec', '-i', daemon, 'sh', '-c', 'umask 077; cat > /work/answers'],
+        input=''.join(f'{key}={value}\n' for key, value in answers.items()))
+    run(['docker', 'exec', daemon, 'bash', '/work/deploy/swarm/setup.sh', '--non-interactive',
+         '--answers-file', '/work/answers', '--tag', 'smoke', '--yes'])
+
+
+def state_database(daemon, inner, directory):
+    """Adds a throwaway MariaDB and reconfigures the running stack to use it."""
+    image = dbfix.SPECS['maria'][0]
+    runtime_password, migrate_password = (register_secret(secrets.token_hex(24)) for _ in range(2))
+    root_password = register_secret(dbfix.PASSWORD)
+    run(['docker', 'pull', image])
+    load_into(daemon, image, directory)
+    run(inner + ['run', '-d', '--name', 'state-db', '-p', '3306:3306', '-e', 'MARIADB_ROOT_PASSWORD=' + root_password,
+                 '-e', 'MARIADB_DATABASE=dbmanager_state', image])
+
+    def sql(statement):
+        run(inner + ['exec', '-e', 'MYSQL_PWD=' + root_password, 'state-db', 'mariadb', '--protocol=tcp',
+                     '--host=127.0.0.1', '--user=root', '--skip-ssl', '-e', statement])
+    ready = dbfix.ready_command('maria', 'state-db')
+    wait_until(lambda: run(inner + ready[1:]) is not None, 'state database', attempts=240)
+    sql(f"CREATE USER 'dbmanager_runtime'@'%' IDENTIFIED BY '{runtime_password}';"
+        "GRANT SELECT, INSERT, UPDATE, DELETE ON dbmanager_state.* TO 'dbmanager_runtime'@'%';"
+        f"CREATE USER 'dbmanager_migrate'@'%' IDENTIFIED BY '{migrate_password}';"
+        "GRANT ALL PRIVILEGES ON dbmanager_state.* TO 'dbmanager_migrate'@'%';")
+    address = run(['docker', 'inspect', '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', daemon]).strip()
+    setup(daemon, {'DB_HOST': address, 'DB_PASSWORD': runtime_password, 'DB_MIGRATE_PASSWORD': migrate_password})
 
 
 def main():
@@ -74,15 +114,19 @@ def main():
                 run(inner + ['swarm', 'init', '--advertise-addr', 'eth0'])
                 node = run(inner + ['info', '--format', '{{.Swarm.NodeID}}'])
                 run(inner + ['node', 'update', '--label-add', 'dbmanager.data=true', node])
-                image_tar = directory / 'image.tar'
-                run(['docker', 'save', '-o', str(image_tar), image])
-                with image_tar.open('rb') as source:
-                    result = subprocess.run(['docker', 'exec', '-i', daemon, 'docker', 'load'], stdin=source, capture_output=True)
-                    if result.returncode:
-                        raise RuntimeError('Isolated Docker image import failed')
-                run(['docker', 'exec', '-i', daemon, 'docker', 'secret', 'create', 'dbmanager_api_token_v1', '-'], input=token)
-                stack = (ROOT / 'deploy/swarm.yaml').read_text().replace('${DBM_IMAGE:-ghcr.io/magicalwig34653/db-manager:latest}', image).replace('${DBM_TOKEN_SECRET:-dbmanager_api_token_v1}', 'dbmanager_api_token_v1')
-                run(['docker', 'exec', '-i', daemon, 'docker', 'stack', 'deploy', '--resolve-image', 'never', '--compose-file', '-', 'dbmanager'], input=stack)
+                smoke_image = 'ghcr.io/magicalwig34653/db-manager:smoke'
+                run(['docker', 'tag', image, smoke_image])
+                try:
+                    load_into(daemon, smoke_image, directory)
+                finally:
+                    run(['docker', 'image', 'rm', smoke_image])
+                run(['docker', 'exec', daemon, 'apk', 'add', '--no-cache', 'bash', 'curl', 'openssl'])
+                run(['docker', 'exec', daemon, 'mkdir', '-p', '/work/deploy'])
+                for name in ('deploy/swarm', 'scripts', '.env.example'):
+                    target = '/work/' + ('deploy/' if name.startswith('deploy') else '')
+                    run(['docker', 'cp', str(ROOT / name), daemon + ':' + target])
+                # The shipped setup script with its defaults; only the token is preset so the test knows it.
+                setup(daemon, {'BOOTSTRAP_TOKEN': token})
                 wait_until(lambda: run(inner + ['service', 'ls', '--format', '{{.Replicas}}']) == '1/1', 'Swarm service convergence')
                 published = json.loads(run(['docker', 'inspect', '--format', '{{json .NetworkSettings.Ports}}', daemon]))['8080/tcp'][0]['HostPort']
                 base = 'http://127.0.0.1:' + published
@@ -99,11 +143,15 @@ def main():
                 def restart():
                     run(inner + ['service', 'update', '--force', '--detach', 'dbmanager_app'])
                     wait_until(lambda: bool(task()) and task() != original and '\n' not in task(), 'Swarm replacement task')
-                    wait_until(lambda: run(inner + ['service', 'inspect', '--format', '{{.UpdateStatus.State}}', 'dbmanager_app']) == 'completed', 'Swarm update convergence')
+                    wait_until(lambda: run(inner + ['service', 'inspect', '--format', '{{.UpdateStatus.State}}', 'dbmanager_app']) == 'completed', 'Swarm update convergence', attempts=300)  # update_config.monitor is 60s
 
                 verify_persistence(base, token, restart)
                 verify_http(base, token)
-                print('Swarm: isolated manager, secret, placement, routing mesh, original UI/CSP/notices, API/auth and confirmed row CRUD/conflict/default/NULL/precision/binary and SQLite persistence across task replacement passed.', flush=True)
+                print('Swarm: defaults via setup.sh, secret, placement, routing mesh, original UI/CSP/notices, API/auth, row CRUD and SQLite persistence passed.', flush=True)
+                state_database(daemon, inner, directory)
+                wait_until(lambda: api(base, '/readyz')['status'] == 'ok', 'readiness with the state database')
+                verify_http(base, token)
+                print('Swarm: state database added later, migration before rollout, app ready against MariaDB.', flush=True)
             finally:
                 if daemon_created:
                     run(['docker', 'rm', '-fv', daemon])

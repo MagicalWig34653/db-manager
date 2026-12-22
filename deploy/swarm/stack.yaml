@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Swarm stack of db-manager. Configure via .env.example (setup.sh writes the .env) and the external
+# Swarm secret referenced at the bottom. Deploy with scripts/swarm-deploy.sh.
+# The external MariaDB for the server state is OPTIONAL: stack.state.yaml is added when DB_HOST is set.
+#
+# Abweichung VORLAGE-STACK[order: start-first]: a single replica writes to SQLite files on a node-local volume (ADR-0004); two running tasks would write concurrently, therefore stop-first.
+services:
+  app:
+    image: ghcr.io/magicalwig34653/db-manager:${DBM_IMAGE_TAG:-latest}
+    networks: [internal]
+    environment:
+      DBM_ALLOWED_HOSTS: ${DBM_ALLOWED_HOSTS:-localhost,127.0.0.1,::1}
+      DBM_DB_CA_FILE: ${DBM_DB_CA_FILE:-}
+    secrets:
+      - source: bootstrap_token
+        target: api_token
+    configs:
+      - source: healthcheck
+        target: /healthcheck.sh
+    healthcheck:
+      test: [CMD, /bin/sh, /healthcheck.sh]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    stop_grace_period: 15s
+    ports:
+      - target: 8080
+        published: ${DBM_PORT:-8080}
+        protocol: tcp
+        mode: ingress
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.dbmanager.data == true
+      resources:
+        limits:
+          cpus: '${DBM_CPU_LIMIT:-0}'
+          memory: ${DBM_MEMORY_LIMIT:-0}
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: stop-first
+        monitor: 60s
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+networks:
+  internal:
+    driver: overlay
+    attachable: true
+configs:
+  healthcheck:
+    name: dbmanager_healthcheck_${HEALTHCHECK_HASH:-0}
+    file: ./healthcheck.sh
+secrets:
+  bootstrap_token:
+    external: true
+    name: ${BOOTSTRAP_TOKEN_SECRET:-dbmanager_bootstrap_token}
+volumes:
+  # Node-local volume (driver local): no shared storage. The app is pinned to the single node
+  # labelled dbmanager.data=true; there is no failover or replication of /data.
+  data:
+    driver: local

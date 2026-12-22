@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Adapted from reviewed Web source 6c6eb33c93eed355a10cd114f61ce27be7f3f55e, tests/real/table.spec.ts.
-import { test, expect } from '@playwright/test';
+import { test, expect } from './protocol-fixture';
 import { readFileSync } from 'node:fs';
 const config = JSON.parse(readFileSync(process.env.DBM_TEST_CONFIG!, 'utf8'));
 for (const driver of ['sqlite', 'postgresql']) {

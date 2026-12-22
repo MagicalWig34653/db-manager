@@ -90,9 +90,9 @@ Einzelreplikat auf einem per Label gewählten Node mit node-lokalem Volume, kein
 Hochverfügbarkeitsversprechen:
 
 ```sh
-docker node update --label-add dbmanager.data=true <data-node>
-docker secret create dbmanager_api_token_v1 secrets/api_token
-docker stack deploy --compose-file deploy/swarm.yaml dbmanager
+git clone --branch deploy --depth 1 https://github.com/MagicalWig34653/db-manager.git
+cd db-manager
+deploy/swarm/setup.sh
 ```
 
 Swarm veröffentlicht Port 8080 über das Routing Mesh; Netzwerkzugang begrenzen und einen
@@ -108,9 +108,9 @@ TLS-Proxy vorschalten. Einzelheiten: [Betrieb](docs/BETRIEB.md#swarm).
 | `DBM_ALLOWED_HOSTS` | Kommagetrennte, exakte Hostnamen/IPs erlaubter DB-Ziele | `localhost,127.0.0.1,::1` |
 | `DBM_DB_CA_FILE` | Pfad (im Container) zu einem PEM-Bundle zusätzlicher DB-Vertrauenswurzeln | leer |
 | `DBM_PORT` | Nur Compose: lokaler Hostport | `8080` |
-| `DBM_IMAGE` | Nur Compose/Swarm: Imagename | `ghcr.io/magicalwig34653/db-manager:latest` |
+| `DBM_IMAGE` | Nur Compose: Imagename | `ghcr.io/magicalwig34653/db-manager:latest` |
 | `DBM_TOKEN_PATH` | Nur Compose: Quelldatei des Token-Secrets | `./secrets/api_token` |
-| `DBM_TOKEN_SECRET` | Nur Swarm: Name des externen Secrets | `dbmanager_api_token_v1` |
+| `BOOTSTRAP_TOKEN_SECRET` | Nur Swarm: Name des externen Token-Secrets (alle Swarm-Variablen: `.env.example`) | `dbmanager_bootstrap_token` |
 
 Externe Datenbanken müssen ausdrücklich über `DBM_ALLOWED_HOSTS` freigegeben werden; der
 API-Aufrufer kann die Liste nicht erweitern. Geheimnisse gehören nicht in `.env` oder

@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Added by scripts/swarm-deploy.sh when DB_HOST is set (server state in an external MariaDB, ADR-0006): the one-shot
+# migrate service that owns the DDL account. It is deployed on its own first, so the running app stays untouched
+# until the schema is migrated. The app part is stack.state-app.yaml.
+services:
+  migrate:
+    image: ghcr.io/magicalwig34653/db-manager:${DBM_IMAGE_TAG:-latest}
+    command: [state-migrate]
+    networks: [internal]
+    environment:
+      DBM_STATE_DB_HOST: ${DB_HOST:?DB_HOST is required for the server state}
+      DBM_STATE_DB_PORT: ${DB_PORT:-3306}
+      DBM_STATE_DB_NAME: ${DB_NAME:-dbmanager_state}
+      DBM_STATE_DB_USER: ${DB_USER:-dbmanager_runtime}
+      DBM_STATE_DB_PASSWORD_FILE: /run/secrets/db_password
+      DBM_STATE_SERVER_KEY_FILE: /run/secrets/state_server_key
+      DBM_STATE_DB_TLS: ${DB_TLS:-disable}
+      DBM_STATE_DB_MIGRATE_USER: ${DB_MIGRATE_USER:-dbmanager_migrate}
+      DBM_STATE_DB_MIGRATE_PASSWORD_FILE: /run/secrets/db_migrate_password
+    secrets:
+      - db_password
+      - state_server_key
+      - db_migrate_password
+    healthcheck:
+      disable: true
+    deploy:
+      replicas: 0
+      restart_policy:
+        condition: none
+networks:
+  internal:
+    driver: overlay
+    attachable: true
+secrets:
+  db_password:
+    external: true
+    name: ${DB_PASSWORD_SECRET:-dbmanager_db_password}
+  db_migrate_password:
+    external: true
+    name: ${DB_MIGRATE_PASSWORD_SECRET:-dbmanager_db_migrate_password}
+  state_server_key:
+    external: true
+    name: ${STATE_SERVER_KEY_SECRET:-dbmanager_state_server_key}
