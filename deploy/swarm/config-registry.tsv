@@ -1,0 +1,2 @@
+# Server settings kept in the application database. db-manager has none; every setting is a deploy variable (config-extra.tsv).
+#key	group	type	default	unit	min	max	choices	apply	secret	summary

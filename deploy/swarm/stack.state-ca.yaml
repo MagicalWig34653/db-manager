@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Added when DB_CA_FILE is set (with DB_TLS=verify): private CA of the state MariaDB for the migrate service.
+# A CA certificate is not a secret, so it is a Swarm config.
+services:
+  migrate:
+    environment:
+      DBM_STATE_DB_CA_FILE: /state-db-ca.pem
+    configs:
+      - source: state_db_ca
+        target: /state-db-ca.pem
+configs:
+  state_db_ca:
+    file: ${DB_CA_FILE:?DB_CA_FILE is required}

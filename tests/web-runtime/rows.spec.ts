@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './protocol-fixture';
 import { readFileSync } from 'node:fs';
 const config = JSON.parse(readFileSync(process.env.DBM_TEST_CONFIG!, 'utf8'));
 const precise = '12345678901234567890.12345678901234567890';

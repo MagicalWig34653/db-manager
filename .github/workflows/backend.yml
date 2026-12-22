@@ -34,5 +34,7 @@ jobs:
           go build ./cmd/db-manager
       - name: Dokumentation prüfen
         run: python3 scripts/check-docs.py
+      - name: Deploy-Skripte prüfen
+        run: python3 scripts/test-deploy-scripts.py
       - name: Compose und isolierten Swarm ausführen
         run: python3 scripts/test-deployment.py
