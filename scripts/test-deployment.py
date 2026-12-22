@@ -143,7 +143,7 @@ def main():
                 def restart():
                     run(inner + ['service', 'update', '--force', '--detach', 'dbmanager_app'])
                     wait_until(lambda: bool(task()) and task() != original and '\n' not in task(), 'Swarm replacement task')
-                    wait_until(lambda: run(inner + ['service', 'inspect', '--format', '{{.UpdateStatus.State}}', 'dbmanager_app']) == 'completed', 'Swarm update convergence')
+                    wait_until(lambda: run(inner + ['service', 'inspect', '--format', '{{.UpdateStatus.State}}', 'dbmanager_app']) == 'completed', 'Swarm update convergence', attempts=300)  # update_config.monitor is 60s
 
                 verify_persistence(base, token, restart)
                 verify_http(base, token)
