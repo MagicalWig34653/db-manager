@@ -1,0 +1,35 @@
+{
+  "action": "database_rename",
+  "outcome": "completed",
+  "message": "Das Schema wurde umbenannt und in derselben Transaktion bestätigt.",
+  "source_state": "removed",
+  "target_state": "renamed",
+  "phases": [
+    {
+      "id": "rename_schema",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "verify",
+      "status": "done",
+      "objects_total": 0,
+      "objects_done": 0
+    }
+  ],
+  "failures": [],
+  "failures_truncated": false,
+  "verification": {
+    "state": "passed",
+    "tables_compared": 0,
+    "checksums": false,
+    "mismatches": [],
+    "mismatches_truncated": false
+  },
+  "statements_total": 1,
+  "statements_executed": 1,
+  "atomic": true,
+  "can_resume": false,
+  "next_step": ""
+}

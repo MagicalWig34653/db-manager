@@ -1,0 +1,106 @@
+{
+  "action": "database_rename",
+  "outcome": "partial",
+  "reason": "source_changed",
+  "message": "Die Kopie ist vollständig und verifiziert, aber das Löschen der Quelle ist fehlgeschlagen (Die Quelle hat sich während der Kopie geändert.). Quelle: partially_removed.",
+  "source_state": "partially_removed",
+  "target_state": "complete",
+  "phases": [
+    {
+      "id": "create_database",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "tables",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "data",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "foreign_keys",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "routines",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "views",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "triggers",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "events",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "verify",
+      "status": "done",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "drop_source",
+      "status": "failed",
+      "objects_total": 2,
+      "objects_done": 1,
+      "reason": "source_changed",
+      "message": "Die Quelle hat sich während der Kopie geändert. Die Datenbank wurde nicht gelöscht."
+    },
+    {
+      "id": "enable_events",
+      "status": "not_started",
+      "objects_total": 1,
+      "objects_done": 0
+    }
+  ],
+  "failures": [
+    {
+      "phase": "drop_source",
+      "kind": "database",
+      "name": "dc_g",
+      "reason": "source_changed",
+      "message": "Die Quelle hat sich während der Kopie geändert."
+    }
+  ],
+  "failures_truncated": false,
+  "verification": {
+    "state": "failed",
+    "tables_compared": 4,
+    "checksums": true,
+    "mismatches": [
+      {
+        "kind": "catalog",
+        "name": "dc_g",
+        "reason": "objects_changed"
+      }
+    ],
+    "mismatches_truncated": false
+  },
+  "statements_total": 47,
+  "statements_executed": 45,
+  "atomic": false,
+  "can_resume": false,
+  "next_step": "Quelle prüfen. Die Kopie ist nutzbar; die Quelle kann nach Behebung der Ursache von Hand gelöscht werden."
+}

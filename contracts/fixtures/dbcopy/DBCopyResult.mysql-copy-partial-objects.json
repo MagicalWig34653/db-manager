@@ -1,0 +1,132 @@
+{
+  "action": "database_copy",
+  "outcome": "partial",
+  "reason": "objects_failed",
+  "message": "Einzelne Objekte konnten nicht angelegt werden. ",
+  "source_state": "intact",
+  "target_state": "partial",
+  "phases": [
+    {
+      "id": "create_database",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "tables",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "data",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "foreign_keys",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "routines",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "views",
+      "status": "failed",
+      "objects_total": 2,
+      "objects_done": 0,
+      "reason": "objects_failed",
+      "message": "2 von 2 Objekten konnten nicht angelegt werden; Einzelheiten stehen in failures."
+    },
+    {
+      "id": "triggers",
+      "status": "failed",
+      "objects_total": 1,
+      "objects_done": 0,
+      "reason": "objects_failed",
+      "message": "1 von 1 Objekten konnten nicht angelegt werden; Einzelheiten stehen in failures."
+    },
+    {
+      "id": "events",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "verify",
+      "status": "failed",
+      "objects_total": 0,
+      "objects_done": 0,
+      "reason": "verification_failed",
+      "message": "Die Verifikation der Kopie ist fehlgeschlagen."
+    }
+  ],
+  "failures": [
+    {
+      "phase": "views",
+      "kind": "view",
+      "name": "v1_dep",
+      "reason": "object_not_found",
+      "message": "Ein beteiligtes Objekt ist nicht mehr vorhanden."
+    },
+    {
+      "phase": "views",
+      "kind": "view",
+      "name": "v_sum",
+      "reason": "object_not_found",
+      "message": "Ein beteiligtes Objekt ist nicht mehr vorhanden."
+    },
+    {
+      "phase": "triggers",
+      "kind": "trigger",
+      "name": "tr_child_bi",
+      "reason": "object_not_found",
+      "message": "Ein beteiligtes Objekt ist nicht mehr vorhanden."
+    }
+  ],
+  "failures_truncated": false,
+  "verification": {
+    "state": "failed",
+    "tables_compared": 3,
+    "checksums": false,
+    "mismatches": [
+      {
+        "kind": "table",
+        "name": "child",
+        "reason": "missing"
+      },
+      {
+        "kind": "foreign_key",
+        "name": "child.fk_child_parent",
+        "reason": "missing"
+      },
+      {
+        "kind": "view",
+        "name": "v1_dep",
+        "reason": "missing"
+      },
+      {
+        "kind": "view",
+        "name": "v_sum",
+        "reason": "missing"
+      },
+      {
+        "kind": "trigger",
+        "name": "tr_child_bi",
+        "reason": "missing"
+      }
+    ],
+    "mismatches_truncated": false
+  },
+  "statements_total": 42,
+  "statements_executed": 33,
+  "atomic": false,
+  "can_resume": true,
+  "next_step": "Fehler in failures beheben (zum Beispiel Rechte), dann mit resume=true ergänzen."
+}

@@ -1,0 +1,13 @@
+{
+  "connection": {
+    "driver": "postgres",
+    "host": "db.example.test",
+    "port": 5432,
+    "username": "admin",
+    "tls_mode": "verify-full"
+  },
+  "source": "app",
+  "new_name": "app_copy",
+  "scope": "schema",
+  "content": "structure_and_data"
+}

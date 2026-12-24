@@ -1,0 +1,61 @@
+{
+  "contract_version": "0.26.0",
+  "default_plan_timeout_ms": 30000,
+  "default_timeout_ms": 600000,
+  "drivers": {
+    "mysql": {
+      "database_copy": {
+        "support": "limited",
+        "reason": "Neue Datenbank, Tabellen mit Daten, Fremdschlüssel, Sichten, Routinen, Trigger und Ereignisse; nicht atomar (DDL mit implizitem Commit), Teilzustände werden je Phase gemeldet. Rechte werden nicht kopiert."
+      },
+      "database_rename": {
+        "support": "limited",
+        "reason": "MySQL und MariaDB kennen kein RENAME DATABASE: Kopieren, Prüfen, danach die Quelle löschen. Die Quelle wird nur nach vollständig verifizierter Kopie und getipptem Quellnamen gelöscht."
+      }
+    },
+    "postgres": {
+      "database_copy": {
+        "support": "limited",
+        "reason": "Schema: in einer Transaktion (alles oder nichts), nur ohne benutzerdefinierte Typen, Partitionen, Vererbung und ähnliche Objekte. Datenbank: CREATE DATABASE TEMPLATE, scheitert bei offenen Sitzungen auf der Quelle."
+      },
+      "database_rename": {
+        "support": "limited",
+        "reason": "Schema: ALTER SCHEMA RENAME (transaktional). Datenbank: ALTER DATABASE RENAME scheitert, solange Sitzungen mit ihr verbunden sind; diese Verbindung darf nicht auf der umzubenennenden Datenbank liegen."
+      }
+    },
+    "sqlite": {
+      "database_copy": {
+        "support": "unsupported",
+        "reason": "SQLite: eine Datei ist eine Datenbank. Datenbanken sind verwaltete Kennungen der Verbindung und werden nicht über SQL kopiert oder umbenannt."
+      },
+      "database_rename": {
+        "support": "unsupported",
+        "reason": "SQLite: eine Datei ist eine Datenbank. Datenbanken sind verwaltete Kennungen der Verbindung und werden nicht über SQL kopiert oder umbenannt."
+      }
+    }
+  },
+  "features": [
+    "database_copy",
+    "database_rename"
+  ],
+  "max_dependencies": 100,
+  "max_failures": 100,
+  "max_listed_objects": 2000,
+  "max_objects": 2000,
+  "max_plan_bytes": 4194304,
+  "max_plan_timeout_ms": 60000,
+  "max_request_bytes": 1048576,
+  "max_tables": 1000,
+  "max_timeout_ms": 3600000,
+  "mutations": true,
+  "scopes": {
+    "mysql": [
+      "database"
+    ],
+    "postgres": [
+      "schema",
+      "database"
+    ],
+    "sqlite": []
+  }
+}

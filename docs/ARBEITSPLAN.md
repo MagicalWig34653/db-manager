@@ -63,7 +63,7 @@ Nächste konkrete Schritte der PWA-Linie (Reihenfolge nicht bindend, nichts davo
    Web-PR #3 (`8ab8159`): Lauf am 13.12.2026 gegen Backend `5a85370` grün (SQLite, PostgreSQL, MySQL 8.4, MariaDB 12.3; Fix: MySQL-Vergleich maskiert den Zeilenumbruch, `QUOTE()` lässt ihn roh). Engine-Fixtures sind seit `1561fca` OOM-fest (siehe STATUS).
    Ebenfalls 13.12.2026, alle gegen Backend `5a85370` grün auf SQLite, PostgreSQL, MySQL 8.4 und MariaDB 12.3, ohne Produktfehler: Indizes (Web-PR #4, `6040ac3`),
    Suche/Ersetzen und Programmobjekte/Views (Web-PR #5, `340b599`), PostgreSQL-Rollen im Browser (Web-PR #6, `c4c8247`; Löschen mit bestehendem Recht wird abgewiesen). Schritt 2 ist damit abgeschlossen.
-3. PMA-DUMP-001 (Trigger, Routinen, Events im Dump) mit W-P19-Objekten schließen; ODS/ODT/Word/PDF-Export und ODS/XML/MediaWiki-Import nach Bibliotheksentscheidung (E8).
+3. PMA-DUMP-001 und PMA-OBJ-004 in der Weboberfläche anbieten (Backend integriert, API 0.25 und 0.26); ODS/ODT/Word/PDF-Export und ODS/XML/MediaWiki-Import nach Bibliotheksentscheidung (E8).
 4. Offene Pakete: W-P20 Konfigurationsspeicher, W-P21 bis W-P25, W-P30, W-P31, anschließend W-P32 Paritätsaudit; schreibende Serververwaltung und
    Replikationssteuerung nur mit Plan/Bestätigung und isoliertem Testpaar (E9).
 5. Niedrige Reviewreste der Welle 3 (N4, N5) und Web-Auflagen (axe-Label am SQL-Knopf) einplanen.

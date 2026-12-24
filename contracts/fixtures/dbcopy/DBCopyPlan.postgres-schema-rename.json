@@ -1,0 +1,72 @@
+{
+  "action": "database_rename",
+  "driver": "postgres",
+  "scope": "schema",
+  "source": "dc_src",
+  "target": "dc_ren",
+  "content": "structure_and_data",
+  "resume": false,
+  "statements": [
+    "ALTER SCHEMA \"dc_src\" RENAME TO \"dc_ren\""
+  ],
+  "warnings": [
+    "ALTER SCHEMA RENAME ist eine einzelne, transaktionale Anweisung (ganz oder gar nicht). Objekte im Schema, Fremdschlüssel und Sichten (auch anderer Schemas) folgen dem neuen Namen, weil PostgreSQL sie über Kennungen verknüpft.",
+    "Nicht nachgeführt werden Namen in Texten: Funktionsrümpfe, dynamisches SQL, Anwendungen, search_path-Einstellungen von Rollen und Datenbanken sowie Verbindungseinstellungen. Der Vorgang sperrt das Schema kurz exklusiv."
+  ],
+  "affected_objects": [
+    "schema:dc_ren",
+    "schema:dc_src"
+  ],
+  "phases": [
+    {
+      "id": "rename_schema",
+      "label": "Schema umbenennen",
+      "objects": 1,
+      "statements": 1,
+      "destructive": false
+    },
+    {
+      "id": "verify",
+      "label": "Ergebnis prüfen",
+      "objects": 0,
+      "statements": 0,
+      "destructive": false
+    }
+  ],
+  "objects": [
+    {
+      "kind": "schema",
+      "name": "dc_src",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": null,
+      "note": "Umbenennung, keine Kopie"
+    }
+  ],
+  "objects_truncated": false,
+  "estimate": {
+    "tables": 0,
+    "views": 0,
+    "routines": 0,
+    "triggers": 0,
+    "events": 0,
+    "rows": null,
+    "data_bytes": null,
+    "index_bytes": null,
+    "exact": false,
+    "timeout_ms": 600000,
+    "time_risk": "unknown"
+  },
+  "dependencies": [],
+  "dependencies_truncated": false,
+  "blockers": [],
+  "executable": true,
+  "atomic": true,
+  "confirmation": {
+    "action": "database_rename",
+    "destructive": true,
+    "target_name": "dc_src",
+    "current_database": false
+  },
+  "plan_sha256": "2a5d2b246cb3ac7983a608a19afdd65f4f0763342370f0c899e901d23797af9f"
+}

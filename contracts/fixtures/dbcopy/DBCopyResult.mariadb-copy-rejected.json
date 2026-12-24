@@ -1,0 +1,88 @@
+{
+  "action": "database_copy",
+  "outcome": "rejected",
+  "reason": "permission_denied",
+  "message": "Der Datenbankbenutzer hat dafür kein Recht. Es wurde nichts geändert.",
+  "source_state": "intact",
+  "target_state": "absent",
+  "phases": [
+    {
+      "id": "create_database",
+      "status": "failed",
+      "objects_total": 1,
+      "objects_done": 0,
+      "reason": "permission_denied",
+      "message": "Der Datenbankbenutzer hat dafür kein Recht."
+    },
+    {
+      "id": "tables",
+      "status": "not_started",
+      "objects_total": 4,
+      "objects_done": 0
+    },
+    {
+      "id": "data",
+      "status": "not_started",
+      "objects_total": 4,
+      "objects_done": 0
+    },
+    {
+      "id": "foreign_keys",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "routines",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "views",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "triggers",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "events",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    },
+    {
+      "id": "verify",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    }
+  ],
+  "failures": [
+    {
+      "phase": "create_database",
+      "kind": "database",
+      "name": "dc_rights_to",
+      "reason": "permission_denied",
+      "message": "Der Datenbankbenutzer hat dafür kein Recht."
+    }
+  ],
+  "failures_truncated": false,
+  "verification": {
+    "state": "not_run",
+    "tables_compared": 0,
+    "checksums": false,
+    "mismatches": [],
+    "mismatches_truncated": false
+  },
+  "statements_total": 16,
+  "statements_executed": 0,
+  "atomic": false,
+  "can_resume": false,
+  "next_step": "Ursache beheben und eine neue Vorschau laden."
+}

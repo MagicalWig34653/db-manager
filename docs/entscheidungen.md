@@ -12,3 +12,8 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-22 – Swarm-Betrieb nach der Todolino-Vorlage ([ADR-0010](decisions/ADR-0010-swarm-server-template.md)).**
   Grund: Vorgabe von Lino (8.12.). Abweichungen (stop-first, MariaDB optional, keine fremden Overlays) und
   `DB_TLS=disable` als Stack-Standard stehen im ADR.
+
+- **2026-12-24 – DUMP-001 ist API 0.25, OBJ-004 API 0.26 (auf 0.25 neu aufgebaut).**
+  Grund: Reihenfolge der Integration; die Kette in `scripts/contract_chain.py` verlangt eine strikte Obermenge. Der Einmalverbrauch
+  der Kopier-Pläne läuft wie beim Import über das gemeinsame `PlanLedger`, damit er auch mit mehreren Replikaten gilt.
+  Die Weboberfläche bietet beides noch nicht an (eigenes Paket).

@@ -1,0 +1,77 @@
+{
+  "action": "database_copy",
+  "outcome": "completed",
+  "message": "Das Schema wurde kopiert und in derselben Transaktion verifiziert (Objekte vorhanden, Zeilenzahlen und Prüfsummen gleich); ganz oder gar nicht.",
+  "source_state": "intact",
+  "target_state": "complete",
+  "phases": [
+    {
+      "id": "create_schema",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "sequences",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "tables",
+      "status": "done",
+      "objects_total": 4,
+      "objects_done": 4
+    },
+    {
+      "id": "functions",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "data",
+      "status": "done",
+      "objects_total": 7,
+      "objects_done": 7
+    },
+    {
+      "id": "foreign_keys",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "views",
+      "status": "done",
+      "objects_total": 2,
+      "objects_done": 2
+    },
+    {
+      "id": "triggers",
+      "status": "done",
+      "objects_total": 1,
+      "objects_done": 1
+    },
+    {
+      "id": "verify",
+      "status": "done",
+      "objects_total": 0,
+      "objects_done": 0
+    }
+  ],
+  "failures": [],
+  "failures_truncated": false,
+  "verification": {
+    "state": "passed",
+    "tables_compared": 4,
+    "checksums": true,
+    "mismatches": [],
+    "mismatches_truncated": false
+  },
+  "statements_total": 25,
+  "statements_executed": 25,
+  "atomic": true,
+  "can_resume": false,
+  "next_step": ""
+}

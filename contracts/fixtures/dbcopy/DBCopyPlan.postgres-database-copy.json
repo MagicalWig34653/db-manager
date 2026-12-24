@@ -1,0 +1,70 @@
+{
+  "action": "database_copy",
+  "driver": "postgres",
+  "scope": "database",
+  "source": "dc_dbsrc",
+  "target": "dc_dbcopy",
+  "content": "structure_and_data",
+  "resume": false,
+  "statements": [
+    "CREATE DATABASE \"dc_dbcopy\" TEMPLATE \"dc_dbsrc\""
+  ],
+  "warnings": [
+    "CREATE DATABASE kopiert die gesamte Datenbank einschließlich Rechten (ACLs) und Eigentümern von der Vorlage; Rechte werden hier nicht gefiltert und die Kopie ist nicht transaktional (Anweisung ganz oder gar nicht).",
+    "Die Quelle darf während der Kopie von keiner anderen Sitzung benutzt werden; es wird nicht gewartet, sondern abgelehnt. Geschätzte Größe: 7 MiB."
+  ],
+  "affected_objects": [
+    "database:dc_dbcopy"
+  ],
+  "phases": [
+    {
+      "id": "create_database",
+      "label": "Datenbank aus Vorlage anlegen",
+      "objects": 1,
+      "statements": 1,
+      "destructive": false
+    },
+    {
+      "id": "verify",
+      "label": "Ergebnis prüfen",
+      "objects": 0,
+      "statements": 0,
+      "destructive": false
+    }
+  ],
+  "objects": [
+    {
+      "kind": "database",
+      "name": "dc_dbsrc",
+      "action": "create",
+      "rows_estimate": null,
+      "bytes_estimate": 7952063
+    }
+  ],
+  "objects_truncated": false,
+  "estimate": {
+    "tables": 0,
+    "views": 0,
+    "routines": 0,
+    "triggers": 0,
+    "events": 0,
+    "rows": null,
+    "data_bytes": 7952063,
+    "index_bytes": null,
+    "exact": false,
+    "timeout_ms": 600000,
+    "time_risk": "low"
+  },
+  "dependencies": [],
+  "dependencies_truncated": false,
+  "blockers": [],
+  "executable": true,
+  "atomic": false,
+  "confirmation": {
+    "action": "database_copy",
+    "destructive": false,
+    "target_name": "",
+    "current_database": false
+  },
+  "plan_sha256": "7fba5b91a116fa172c665a79e9e5aa180a06eae953f7469bb77c739dc7ce908c"
+}

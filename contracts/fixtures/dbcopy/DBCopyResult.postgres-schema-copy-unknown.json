@@ -1,0 +1,88 @@
+{
+  "action": "database_copy",
+  "outcome": "outcome_unknown",
+  "reason": "canceled",
+  "message": "Verbindung oder Zeitlimit brachen vor dem Commit ab (Abgebrochen.); der Server verwirft die Transaktion, bestätigt ist das hier nicht. Zustand prüfen; nicht automatisch wiederholen.",
+  "source_state": "unknown",
+  "target_state": "unknown",
+  "phases": [
+    {
+      "id": "create_schema",
+      "status": "not_started",
+      "objects_total": 1,
+      "objects_done": 0
+    },
+    {
+      "id": "sequences",
+      "status": "not_started",
+      "objects_total": 2,
+      "objects_done": 0
+    },
+    {
+      "id": "tables",
+      "status": "not_started",
+      "objects_total": 4,
+      "objects_done": 0
+    },
+    {
+      "id": "functions",
+      "status": "not_started",
+      "objects_total": 2,
+      "objects_done": 0
+    },
+    {
+      "id": "data",
+      "status": "unknown",
+      "objects_total": 7,
+      "objects_done": 1,
+      "reason": "canceled",
+      "message": "Abgebrochen."
+    },
+    {
+      "id": "foreign_keys",
+      "status": "not_started",
+      "objects_total": 1,
+      "objects_done": 0
+    },
+    {
+      "id": "views",
+      "status": "not_started",
+      "objects_total": 2,
+      "objects_done": 0
+    },
+    {
+      "id": "triggers",
+      "status": "not_started",
+      "objects_total": 1,
+      "objects_done": 0
+    },
+    {
+      "id": "verify",
+      "status": "not_started",
+      "objects_total": 0,
+      "objects_done": 0
+    }
+  ],
+  "failures": [
+    {
+      "phase": "data",
+      "kind": "table",
+      "name": "child",
+      "reason": "canceled",
+      "message": "Abgebrochen."
+    }
+  ],
+  "failures_truncated": false,
+  "verification": {
+    "state": "not_run",
+    "tables_compared": 0,
+    "checksums": false,
+    "mismatches": [],
+    "mismatches_truncated": false
+  },
+  "statements_total": 25,
+  "statements_executed": 15,
+  "atomic": true,
+  "can_resume": false,
+  "next_step": "Quelle und Ziel im Katalog prüfen, bevor eine neue Vorschau geladen wird."
+}

@@ -1,5 +1,11 @@
 # Tatsächlicher Projektstand
 
+## DUMP-001 und OBJ-004 integriert (24.12.2026)
+
+SQL-Dump mit Sichten, Routinen, Triggern und Events (API 0.25, `objects`) sowie Datenbank kopieren/umbenennen
+(API 0.26) sind im Backend. Beide Livenachweise laufen in der CI (`extended-export.yml`, `dbcopy.yml`).
+**Offen:** Die Weboberfläche bietet beide Funktionen noch nicht an; Pin-Bündel 7 und W-P22 stehen aus.
+
 ## Engine-Fixtures in geteilter Docker-VM stabil (04.12.2026)
 
 `scripts/test-engine.py` brach in der Validierung von `962168f` ab: Die MySQL-Fixture wurde vom OOM-Killer beendet
@@ -144,9 +150,9 @@ Schließsperre der Schreibdialoge, SQL-Abschlusslexer, Katalog-Texte, Import-Upl
   **Monitor:** nur lesend; Replikation nur Einzelserver ohne Steuerung (kein Replikationspaar getestet); kein General-Log-Rohtext, nur eingeschränktes EXPLAIN.
 - **Exportformate:** XML, YAML, PHP, LaTeX (tabular/longtable), MediaWiki, Texy, CodeGen-Text sind eigene dokumentierte Profile ohne Bytekompatibilität zu
   phpMyAdmin und ohne Gegenprüfung mit einem LaTeX-/MediaWiki-/Texy-Renderer. ODS/ODT/Word/PDF, Importformate ODS/XML/MediaWiki, Serververzeichnisse fehlen.
-  **PMA-DUMP-001** (Trigger, Routinen, Events im Dump) ist offen; Cross-Dialekt-Dumps werden abgewiesen.
+  **PMA-DUMP-001** (Trigger, Routinen, Events im Dump) ist im Backend umgesetzt, in der Oberfläche offen; Cross-Dialekt-Dumps werden abgewiesen.
 - **Weitere nicht umgesetzte Pakete:** Konfigurationsspeicher (W-P20), Designer/QBE, Transformationen, Tracking/Zentralspalten/Normalisierung, Diagramme,
-  Geodaten, Produktkonten/Teams/Passkeys, Produktinfo/Setup-Ersatz und der Paritätsaudit (W-P32). Datenbank kopieren/umbenennen (PMA-OBJ-004) fehlt.
+  Geodaten, Produktkonten/Teams/Passkeys, Produktinfo/Setup-Ersatz und der Paritätsaudit (W-P32). Datenbank kopieren/umbenennen (PMA-OBJ-004) fehlt in der Oberfläche.
   Einstellungen, Verlauf und Lesezeichen sind browserlokal (kein Serverspeicher); weitere Sprachen außer Deutsch/Englisch, RTL und Touch-Nachweis fehlen.
 - **Weitere bekannte Grenzen:** SQL-Simulation nur SQLite; kein serverweiter Snapshot über Seiten oder Tabellen; DDL ist nicht pauschal transaktional,
   unbekannte Commitausgänge werden nicht automatisch wiederholt. Wellen-3-Re-Review N4/N5 (niedrig) offen. Keine Lighthouse-, Unterpfad-, Screenreader- oder
