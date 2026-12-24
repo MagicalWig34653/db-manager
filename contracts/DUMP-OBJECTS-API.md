@@ -3,8 +3,9 @@
 Status: Implementierter Reviewkandidat DUMP-001, **keine Vertragsfreigabe**, kein Webpin.
 Der [OpenAPI-Vertrag](api-v0.25.0.json) ist kumulativ und additiv auf [API 0.24](api-v0.24.0.json):
 keine neuen Pfade, keine neue Laufzeit-Versionsnummer der Routen. Die Optionen gelten für
-`POST /api/v21/export`; `GET /api/v21/capabilities` meldet weiterhin `contract_version` `0.21.0` und
-zusätzlich `objects_contract_version` `0.25.0`. Bestehende Bytes bis 0.24 bleiben unverändert.
+`POST /api/v21/export`. `GET /api/v21/capabilities` bleibt unverändert, weil ausgelieferte Clients die Antwort streng prüfen.
+Der neue Pfad `GET /api/v25/capabilities` liefert dieselbe Antwort plus die Objektfähigkeiten und `objects_contract_version` `0.25.0`.
+Bestehende Bytes bis 0.24 bleiben unverändert.
 Authentisierung, Standardklasse, Trailer, Abschlussmarke, Limits und Fehlerbereinigung gelten wie in
 [EXPORT-API](EXPORT-API.md), [EXTENDED-EXPORT-API](EXTENDED-EXPORT-API.md) und [EXPORT-FORMAT](EXPORT-FORMAT.md).
 Die v11-Route weist die neuen Felder ab (400 `invalid_export`).
@@ -86,7 +87,7 @@ Alle Fälle enden sicher (Abbruch ohne Abschlussmarke oder ausdrücklicher Hinwe
 
 Das Schema `ExportObjectErrorCode` im OpenAPI-Vertrag listet die neuen Codes (`export_object_*`, `export_objects_changed`); der Wächter
 gleicht es mit den Go-Quellen ab. Die Fähigkeitsantwort trägt neue Pflichtfelder (`objects`, `if_not_exists_objects` je Treiber;
-`objects_contract_version`, `max_objects`, `max_object_bytes`). Ein Client, der die Antwort strikt gegen das v0.24-Schema validiert, schlägt fehl: gegen v0.25 validieren oder unbekannte Felder tolerieren.
+`objects_contract_version`, `max_objects`, `max_object_bytes`). Diese Felder stehen nur in der Antwort von `GET /api/v25/capabilities`; die v21-Antwort hat sich nicht geändert.
 
 ## Fähigkeiten
 

@@ -3,6 +3,13 @@
 Stand: 01.11.2026 (nach Review nachgebessert). Branch `feat/dump-objects`, Basis `main` `5ee57fd`, WIP-Commit `dcbd407`, Abschlusscommit siehe `git log` des Branches.
 Status: **Reviewkandidat, kein unabhängiger Review, nicht integriert.** Zentrale Status-/Planungsdateien wurden nicht geändert.
 
+## Änderung bei der Integration (24.12.2026)
+
+`GET /api/v21/capabilities` bleibt unverändert: Die ausgelieferte Weboberfläche prüft die Antwort streng, die neuen Felder
+hätten den Export-Dialog blockiert. Die Objektfähigkeiten liefert `GET /api/v25/capabilities`
+(Schemas `ObjectExportCapabilities`, `ObjectExportDriverCapabilities`). Abweichende Angaben weiter unten sind überholt.
+Neuer SHA-256 steht in `contracts/README.md`.
+
 ## Ergebnis
 
 Der SQL-Dump kann optional Sichten, Routinen, Trigger und Events enthalten (`objects`, `definer=preserve` für MySQL/MariaDB).

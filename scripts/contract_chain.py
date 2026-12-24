@@ -35,12 +35,12 @@ PINS = {
     22: '397db1613129333a755b22093e25bf1443756d252379940661c6c2df9144afd1',
     23: '7450a7fc994126beb25799e99dae07d6763e43f3e9ef002b20068cb38e313bd7',
     24: 'e2f2e057f341e52d23b9ec098c2a1b04e5f90dd18f5e560cbfaad844f463da7a',
-    25: '7d104dae5c5739808971c477c6f42dc5d111532b8c85f0aad15a3ef760554ded',
+    25: '1b14aa18eef37ddf925e64e28155e887383fea87d04a6044dbd846e7d2b30fef',
 }
 
 # Versions that deliberately widen an existing schema (enum extension); the version's own
 # guard pins exactly what may differ.
-EXTENDED = {23: {'AccountResult'}, 25: {'ExtendedExportRequest', 'ExtendedExportDriverCapabilities', 'ExtendedExportCapabilities'}}
+EXTENDED = {23: {'AccountResult'}, 25: {'ExtendedExportRequest'}}
 
 
 def spec(version):

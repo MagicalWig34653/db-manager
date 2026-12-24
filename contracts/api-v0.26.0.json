@@ -9281,6 +9281,39 @@
         ]
       }
     },
+    "/api/v25/capabilities": {
+      "get": {
+        "operationId": "getObjectExportCapabilities",
+        "summary": "Capabilities of the v21 export including the optional object classes (API 0.25)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exportfähigkeiten",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectExportCapabilities"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fester öffentlicher Fehler vor Streambeginn (400, 401, 408, 422); nach Beginn nur unvollständiger Stream mit fehlendem Formatabschluss und Trailer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v26/capabilities": {
       "get": {
         "operationId": "dbCopyCapabilities",
@@ -26460,9 +26493,7 @@
           "definer",
           "compatibility",
           "data_statements",
-          "reason",
-          "objects",
-          "if_not_exists_objects"
+          "reason"
         ],
         "properties": {
           "driver": {
@@ -26485,11 +26516,10 @@
             "type": "array",
             "items": {
               "enum": [
-                "omit",
-                "preserve"
+                "omit"
               ]
             },
-            "maxItems": 2
+            "maxItems": 1
           },
           "compatibility": {
             "type": "array",
@@ -26514,34 +26544,6 @@
           },
           "reason": {
             "type": "string"
-          },
-          "objects": {
-            "type": "array",
-            "maxItems": 4,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "views",
-                "routines",
-                "triggers",
-                "events"
-              ]
-            }
-          },
-          "if_not_exists_objects": {
-            "type": "array",
-            "maxItems": 4,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "views",
-                "routines",
-                "triggers",
-                "events"
-              ]
-            }
           }
         }
       },
@@ -27253,10 +27255,7 @@
           "max_rows",
           "max_timeout_ms",
           "max_tables",
-          "max_request_bytes",
-          "objects_contract_version",
-          "max_objects",
-          "max_object_bytes"
+          "max_request_bytes"
         ],
         "properties": {
           "contract_version": {
@@ -27313,18 +27312,6 @@
           "max_request_bytes": {
             "type": "integer",
             "const": 1048576
-          },
-          "objects_contract_version": {
-            "type": "string",
-            "const": "0.25.0"
-          },
-          "max_objects": {
-            "type": "integer",
-            "const": 5000
-          },
-          "max_object_bytes": {
-            "type": "integer",
-            "const": 4194304
           }
         }
       },
@@ -29038,6 +29025,188 @@
           "export_object_unreadable",
           "export_objects_changed"
         ]
+      },
+      "ObjectExportDriverCapabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "driver",
+          "state",
+          "views_as_tables",
+          "definer",
+          "compatibility",
+          "data_statements",
+          "reason",
+          "objects",
+          "if_not_exists_objects"
+        ],
+        "properties": {
+          "driver": {
+            "type": "string",
+            "enum": [
+              "sqlite",
+              "mysql",
+              "postgres"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "const": "limited"
+          },
+          "views_as_tables": {
+            "type": "boolean",
+            "const": true
+          },
+          "definer": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "omit",
+                "preserve"
+              ]
+            },
+            "maxItems": 2
+          },
+          "compatibility": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "native",
+                "data-only"
+              ]
+            },
+            "maxItems": 2
+          },
+          "data_statements": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "insert",
+                "insert-ignore",
+                "replace"
+              ]
+            },
+            "maxItems": 3
+          },
+          "reason": {
+            "type": "string"
+          },
+          "objects": {
+            "type": "array",
+            "maxItems": 4,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "views",
+                "routines",
+                "triggers",
+                "events"
+              ]
+            }
+          },
+          "if_not_exists_objects": {
+            "type": "array",
+            "maxItems": 4,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "views",
+                "routines",
+                "triggers",
+                "events"
+              ]
+            }
+          }
+        }
+      },
+      "ObjectExportCapabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_version",
+          "available",
+          "formats",
+          "drivers",
+          "max_bytes",
+          "max_rows",
+          "max_timeout_ms",
+          "max_tables",
+          "max_request_bytes",
+          "objects_contract_version",
+          "max_objects",
+          "max_object_bytes"
+        ],
+        "properties": {
+          "contract_version": {
+            "type": "string",
+            "const": "0.21.0"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sql",
+                "csv",
+                "excel-csv",
+                "json",
+                "xml",
+                "latex",
+                "latex-longtable",
+                "mediawiki",
+                "yaml",
+                "php-array",
+                "texy",
+                "codegen"
+              ]
+            },
+            "maxItems": 12
+          },
+          "drivers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObjectExportDriverCapabilities"
+            },
+            "maxItems": 3
+          },
+          "max_bytes": {
+            "type": "integer",
+            "const": 1073741824
+          },
+          "max_rows": {
+            "type": "integer",
+            "const": 10000000
+          },
+          "max_timeout_ms": {
+            "type": "integer",
+            "const": 300000
+          },
+          "max_tables": {
+            "type": "integer",
+            "const": 100
+          },
+          "max_request_bytes": {
+            "type": "integer",
+            "const": 1048576
+          },
+          "objects_contract_version": {
+            "type": "string",
+            "const": "0.25.0"
+          },
+          "max_objects": {
+            "type": "integer",
+            "const": 5000
+          },
+          "max_object_bytes": {
+            "type": "integer",
+            "const": 4194304
+          }
+        }
       },
       "DBCopyInclude": {
         "type": "object",

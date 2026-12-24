@@ -17,3 +17,7 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
   Grund: Reihenfolge der Integration; die Kette in `scripts/contract_chain.py` verlangt eine strikte Obermenge. Der Einmalverbrauch
   der Kopier-Pläne läuft wie beim Import über das gemeinsame `PlanLedger`, damit er auch mit mehreren Replikaten gilt.
   Die Weboberfläche bietet beides noch nicht an (eigenes Paket).
+
+- **2026-12-24 – Objektfähigkeiten auf `GET /api/v25/capabilities`, `/api/v21/capabilities` bleibt unverändert.**
+  Grund: Die ausgelieferte Weboberfläche prüft v21 streng (`additionalProperties: false`); zusätzliche Felder hätten den
+  Export-Dialog blockiert. Regel: Antworten bestehender Pfade nie erweitern, neue Felder bekommen einen neuen Pfad.
