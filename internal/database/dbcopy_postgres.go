@@ -423,14 +423,14 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 			continue
 		}
 		if f.foreignDefiner {
-			block("Die Funktion %s läuft mit den Rechten ihres Eigentümers (SECURITY DEFINER), und das ist nicht das verbundene Konto. Die Kopie liefe mit den Rechten des verbundenen Kontos, deshalb wird das Schema so nicht kopiert.", f.name)
+			block("Die Funktion %s läuft mit den Rechten ihres Eigentümers (SECURITY DEFINER), und das ist nicht das verbundene Konto. Die Kopie liefe mit den Rechten des verbundenen Kontos, deshalb wird das Schema so nicht kopiert. Nächster Schritt: die Kopie mit dem Konto ausführen, dem die Funktion gehört, oder ihren Eigentümer bzw. SECURITY DEFINER in der Quelle bewusst ändern.", f.name)
 		}
 		st.steps = append(st.steps, dcStep{phase: "functions", kind: "function", name: f.name, stmts: []string{f.text, f.revoke}})
 		st.view.Objects = append(st.view.Objects, core.DBCopyObject{Kind: "function", Name: f.name, Action: "create"})
 		st.expect["function"] = append(st.expect["function"], f.name)
 	}
 	if len(st.expect["function"]) > 0 {
-		warn("Funktionen und Prozeduren der Kopie darf zunächst nur ihr Eigentümer (das verbundene Konto) ausführen: das Standardrecht für PUBLIC wird entzogen. Benötigte Ausführungsrechte nach der Kopie einzeln vergeben.")
+		warn("Funktionen und Prozeduren der Kopie darf zunächst nur ihr Eigentümer (das verbundene Konto) ausführen: das Standardrecht für PUBLIC wird entzogen. Benötigte Ausführungsrechte nach der Kopie einzeln vergeben. Für das verbundene Konto eingerichtete Standardrechte (ALTER DEFAULT PRIVILEGES) gelten weiterhin und sollten vorher geprüft werden.")
 	}
 	if withData {
 		for _, t := range tables {
@@ -476,7 +476,7 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 			if v.invokerSupported {
 				warn("Die Sicht %s gehört einem anderen Konto. Die Kopie prüft Leserechte mit dem Konto der abfragenden Person (security_invoker), damit sie nicht mit den Rechten des verbundenen Kontos liest.", v.name)
 			} else {
-				block("Die Sicht %s gehört einem anderen Konto und läse in der Kopie mit den Rechten des verbundenen Kontos. Erst ab PostgreSQL 15 lässt sich das verhindern; das Schema wird so nicht kopiert.", v.name)
+				block("Die Sicht %s gehört einem anderen Konto und läse in der Kopie mit den Rechten des verbundenen Kontos. Erst ab PostgreSQL 15 lässt sich das verhindern; das Schema wird so nicht kopiert. Nächster Schritt: die Kopie mit dem Konto ausführen, dem die Sicht gehört.", v.name)
 			}
 		}
 		st.steps = append(st.steps, dcStep{phase: "views", kind: "view", name: v.name, stmts: []string{create + " AS " + v.text}})

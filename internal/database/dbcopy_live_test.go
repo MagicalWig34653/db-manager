@@ -1209,6 +1209,9 @@ func dcPostgresRights(h *dcHarness) {
 	if !warned {
 		t.Fatalf("plan does not say that EXECUTE is revoked: %v", p.Warnings)
 	}
+	if !strings.Contains(strings.Join(p.Warnings, " "), "ALTER DEFAULT PRIVILEGES") {
+		t.Fatalf("plan does not name the limit of the revoke: %v", p.Warnings)
+	}
 
 	// SECURITY DEFINER of a weaker role would run with the rights of the copier: refused.
 	h.exec("CREATE SCHEMA rg_foreign")
@@ -1218,6 +1221,9 @@ func dcPostgresRights(h *dcHarness) {
 	p = h.mustPlan(core.OpDatabaseCopy, req("rg_foreign"))
 	if p.Executable || !strings.Contains(strings.Join(p.Blockers, " "), "peek()") {
 		t.Fatalf("definer function of another role is not blocked: %#v", p)
+	}
+	if !strings.Contains(strings.Join(p.Blockers, " "), "Nächster Schritt:") {
+		t.Fatalf("blocker names no way out: %v", p.Blockers)
 	}
 	res, err := h.executeWith(context.Background(), core.OpDatabaseCopy, req("rg_foreign"), p, core.ObjectOpConfirm{Action: core.OpDatabaseCopy})
 	if err != nil || res.Outcome != "rejected" || res.Reason != "blocked" || h.schemaExists("rg_foreign_to") {
