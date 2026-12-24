@@ -121,8 +121,8 @@ async function connect(driver, database) {
 async function fresh() {
   await page.goto(BASE);
   await pause(1000);
-  await click('Backend-Zugang');
-  await page.getByLabel('Zugriffstoken').fill(TOKEN);
+  await click('Serverzugang');
+  await page.getByLabel('Zugangsschlüssel').fill(TOKEN);
   await click('Übernehmen');
   await pause(800);
 }
@@ -132,10 +132,10 @@ await page.goto(BASE);
 await pause(1500);
 await shot('01-home-no-token');
 await step('token-dialog', async () => {
-  await click('Backend-Zugang');
+  await click('Serverzugang');
   await pause(500);
   await shot('02-token-dialog');
-  await page.getByLabel('Zugriffstoken').fill('wrong-token-wrong-token-wrong-token-xx');
+  await page.getByLabel('Zugangsschlüssel').fill('wrong-token-wrong-token-wrong-token-xx');
   await click('Übernehmen');
   await pause(1500);
   await shot('03-token-wrong', { sizes: [390, 1280] });
