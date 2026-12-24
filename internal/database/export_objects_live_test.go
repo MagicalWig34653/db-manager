@@ -80,7 +80,7 @@ func liveRecreate(t *testing.T, e *Engine, c core.Connection, name string) core.
 
 func liveMySQLFixture(t *testing.T, e *Engine, c core.Connection) {
 	t.Helper()
-	big := "BEGIN SET @a = 0; " + strings.Repeat("SET @a = @a + 1; ", 120000) + "END"
+	big := "BEGIN SET @a = '" + bigLiteral(2<<20) + "'; END"
 	liveStatements(t, e, c,
 		"CREATE TABLE t (id INT PRIMARY KEY, note VARCHAR(100)) ENGINE=InnoDB",
 		"CREATE TABLE audit (id INT AUTO_INCREMENT PRIMARY KEY, msg TEXT) ENGINE=InnoDB",
@@ -112,7 +112,7 @@ func liveMySQLFixture(t *testing.T, e *Engine, c core.Connection) {
 
 func livePostgresFixture(t *testing.T, e *Engine, c core.Connection) {
 	t.Helper()
-	big := "BEGIN\n" + strings.Repeat("  PERFORM 1;\n", 100000) + "END"
+	big := "BEGIN\n  PERFORM '" + bigLiteral(2<<20) + "';\nEND"
 	liveStatements(t, e, c,
 		"CREATE SCHEMA app",
 		"CREATE TABLE public.t (id int PRIMARY KEY, note text)",
@@ -197,6 +197,10 @@ func liveCatalog(t *testing.T, e *Engine, c core.Connection) []string {
 	}
 	return lines
 }
+
+// bigLiteral makes a definition large in bytes without many statements: the servers parse every
+// statement into memory and were killed under the fixture memory limits (scripts/dbfix.py).
+func bigLiteral(size int) string { return strings.Repeat("x", size) }
 
 func liveRestore(t *testing.T, e *Engine, c core.Connection, dump string) {
 	t.Helper()
@@ -378,10 +382,10 @@ func TestLiveExportObjectsFailures(t *testing.T) {
 			var stmts []string
 			if system.driver == "mysql" {
 				stmts = []string{"CREATE TABLE t (id INT PRIMARY KEY) ENGINE=InnoDB", "CREATE VIEW v AS SELECT id FROM t",
-					"CREATE PROCEDURE huge() BEGIN SET @a=0; " + strings.Repeat("SET @a = @a + 1; ", 260000) + "END"}
+					"CREATE PROCEDURE huge() BEGIN SET @a='" + bigLiteral(core.ExportMaxObjectBytes+1) + "'; END"}
 			} else {
 				stmts = []string{"CREATE TABLE t (id int PRIMARY KEY)", "CREATE VIEW v AS SELECT id FROM t",
-					"CREATE FUNCTION huge() RETURNS void LANGUAGE plpgsql AS $b$ BEGIN\n" + strings.Repeat("  PERFORM 1;\n", 500000) + "END $b$"}
+					"CREATE FUNCTION huge() RETURNS void LANGUAGE plpgsql AS $b$ BEGIN PERFORM '" + bigLiteral(core.ExportMaxObjectBytes+1) + "'; END $b$"}
 			}
 			liveStatements(t, e, c, stmts...)
 			// An object over the definition limit aborts the dump without the marker.
