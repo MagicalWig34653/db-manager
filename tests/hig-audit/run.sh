@@ -15,6 +15,7 @@ if [ ! -x "$cache/go/bin/go" ]; then
   version=$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -1)
   curl -fsSL "https://go.dev/dl/${version}.linux-amd64.tar.gz" | tar -xz -C "$cache"
 fi
+export PLAYWRIGHT_BROWSERS_PATH="$cache/browsers"
 export PATH="$cache/go/bin:$PATH:/usr/sbin" GOPATH="$cache/gopath" GOCACHE="$cache/gocache"
 go build -o "$work/db-manager" ./cmd/db-manager
 
