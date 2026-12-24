@@ -6,8 +6,10 @@ set -euo pipefail
 repo=$(pwd)
 cache=$HOME/.cache/hig-audit
 out=$HOME/hig-audit-out
+rm -rf "$out"; mkdir -p "$cache/tmp" "$out"
+# /tmp on the VM is too small for the Go build.
+export TMPDIR=$cache/tmp
 work=$(mktemp -d)
-rm -rf "$out"; mkdir -p "$cache" "$out"
 
 if [ ! -x "$cache/go/bin/go" ]; then
   version=$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -1)
