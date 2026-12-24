@@ -6,6 +6,9 @@ import { writeFileSync } from 'node:fs';
 
 const { BASE, TOKEN, OUT } = process.env;
 const widths = [390, 820, 1280];
+// ONLY_WIDTH=820 adds the state views (loading, error, empty) at one width without repeating the full run.
+const onlyWidth = Number(process.env.ONLY_WIDTH) || null;
+const stateSteps = /^(token-dialog|connect-dialog|sql-error|loading-|error-|not-found|empty-database|sqlite)/;
 const heights = { 390: 844, 820: 1180, 1280: 800 };
 const report = [];
 const failures = [];
@@ -60,7 +63,7 @@ function measure() {
 }
 
 async function shot(name, { sizes = widths, axe = true } = {}) {
-  for (const width of sizes) {
+  for (const width of onlyWidth ? [onlyWidth] : sizes) {
     await page.setViewportSize({ width, height: heights[width] });
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
@@ -85,6 +88,7 @@ async function shot(name, { sizes = widths, axe = true } = {}) {
 }
 
 async function step(name, fn) {
+  if (onlyWidth && !stateSteps.test(name)) return;
   try {
     await fn();
   } catch (error) {
