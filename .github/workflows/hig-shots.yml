@@ -1,0 +1,29 @@
+name: HIG evidence capture
+on:
+  push:
+    branches: [brain/hig-fix-2412-shots]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26.12.1'
+      - run: |
+          sudo systemctl stop mysql || true
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-server mariadb-client fonts-dejavu fonts-noto-core >/dev/null
+          sudo systemctl stop mariadb || true
+          npx --yes playwright@1 install-deps chromium >/dev/null
+      - run: bash tests/hig-audit/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hig-shots
+          path: ~/hig-audit-out
