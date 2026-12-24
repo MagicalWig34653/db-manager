@@ -1225,6 +1225,9 @@ func dcPostgresRights(h *dcHarness) {
 	if !strings.Contains(strings.Join(p.Blockers, " "), "Nächster Schritt:") {
 		t.Fatalf("blocker names no way out: %v", p.Blockers)
 	}
+	if strings.Contains(strings.Join(p.Blockers, " "), "Eigentümer bzw.") {
+		t.Fatalf("blocker suggests a way that hands out the rights again: %v", p.Blockers)
+	}
 	res, err := h.executeWith(context.Background(), core.OpDatabaseCopy, req("rg_foreign"), p, core.ObjectOpConfirm{Action: core.OpDatabaseCopy})
 	if err != nil || res.Outcome != "rejected" || res.Reason != "blocked" || h.schemaExists("rg_foreign_to") {
 		t.Fatalf("blocked copy ran: %#v %v", res, err)
@@ -1237,8 +1240,11 @@ func dcPostgresRights(h *dcHarness) {
 	h.exec("ALTER VIEW rg_views.foreign_owned OWNER TO rg_weak")
 	h.exec("CREATE VIEW rg_views.invoker WITH (security_invoker = true, security_barrier = true) AS SELECT v FROM rg_secret.t")
 	h.exec("CREATE VIEW rg_views.plain AS SELECT v FROM rg_secret.t")
-	_, res = h.run(core.OpDatabaseCopy, req("rg_views"))
+	p, res = h.run(core.OpDatabaseCopy, req("rg_views"))
 	h.completed(res)
+	if !strings.Contains(strings.Join(p.Warnings, " "), "ALTER DEFAULT PRIVILEGES") {
+		t.Fatalf("a schema without routines does not name the default privileges: %v", p.Warnings)
+	}
 	h.exec("GRANT USAGE ON SCHEMA rg_views_to TO rg_reader")
 	h.exec("GRANT SELECT ON ALL TABLES IN SCHEMA rg_views_to TO rg_reader")
 	reader := h.c

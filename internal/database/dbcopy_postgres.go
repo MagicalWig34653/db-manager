@@ -423,14 +423,14 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 			continue
 		}
 		if f.foreignDefiner {
-			block("Die Funktion %s läuft mit den Rechten ihres Eigentümers (SECURITY DEFINER), und das ist nicht das verbundene Konto. Die Kopie liefe mit den Rechten des verbundenen Kontos, deshalb wird das Schema so nicht kopiert. Nächster Schritt: die Kopie mit dem Konto ausführen, dem die Funktion gehört, oder ihren Eigentümer bzw. SECURITY DEFINER in der Quelle bewusst ändern.", f.name)
+			block("Die Funktion %s läuft mit den Rechten ihres Eigentümers (SECURITY DEFINER), und das ist nicht das verbundene Konto. Die Kopie liefe mit den Rechten des verbundenen Kontos, deshalb wird das Schema so nicht kopiert. Nächster Schritt: die Kopie mit dem Konto ausführen, dem die Funktion gehört.", f.name)
 		}
 		st.steps = append(st.steps, dcStep{phase: "functions", kind: "function", name: f.name, stmts: []string{f.text, f.revoke}})
 		st.view.Objects = append(st.view.Objects, core.DBCopyObject{Kind: "function", Name: f.name, Action: "create"})
 		st.expect["function"] = append(st.expect["function"], f.name)
 	}
 	if len(st.expect["function"]) > 0 {
-		warn("Funktionen und Prozeduren der Kopie darf zunächst nur ihr Eigentümer (das verbundene Konto) ausführen: das Standardrecht für PUBLIC wird entzogen. Benötigte Ausführungsrechte nach der Kopie einzeln vergeben. Für das verbundene Konto eingerichtete Standardrechte (ALTER DEFAULT PRIVILEGES) gelten weiterhin und sollten vorher geprüft werden.")
+		warn("Funktionen und Prozeduren der Kopie darf zunächst nur ihr Eigentümer (das verbundene Konto) ausführen: das Standardrecht für PUBLIC wird entzogen. Benötigte Ausführungsrechte nach der Kopie einzeln vergeben.")
 	}
 	if withData {
 		for _, t := range tables {
@@ -509,6 +509,7 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 	}
 	st.view.Dependencies, st.view.DependenciesTruncated = ext, extTrunc
 	warn("Rechte (ACLs), Eigentümer, Kommentare an Sichten und Funktionen, Statistikobjekte und Berechtigungen auf Sequenzen werden nicht kopiert; Tabellen übernehmen Indizes, Standardwerte, CHECK-Bedingungen, Identitäten und Tabellenkommentare.")
+	warn("Für das verbundene Konto eingerichtete Standardrechte (ALTER DEFAULT PRIVILEGES) gelten auch für die neuen Objekte und sollten vorher geprüft werden.")
 	warn("Die Kopie läuft in einer einzigen Transaktion mit konsistentem Schnappschuss (REPEATABLE READ): ganz oder gar nicht, bei Fehler oder Abbruch bleibt nichts zurück. Große Schemas können lange Sperren auf neuen Objekten und viel Speicher für das WAL benötigen.")
 	warn("Sequenzzähler werden zum Zeitpunkt der Kopie übernommen; die Quelle behält ihre eigenen Zähler. Fremdschlüssel, Trigger und Sichten werden nach den Daten angelegt.")
 	if withData {
