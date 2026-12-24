@@ -21,3 +21,9 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-24 – Objektfähigkeiten auf `GET /api/v25/capabilities`, `/api/v21/capabilities` bleibt unverändert.**
   Grund: Die ausgelieferte Weboberfläche prüft v21 streng (`additionalProperties: false`); zusätzliche Felder hätten den
   Export-Dialog blockiert. Regel: Antworten bestehender Pfade nie erweitern, neue Felder bekommen einen neuen Pfad.
+
+- **2026-12-24 – HIG-Behebung (Karte 530F7261): hier nur der Web-Pin, keine zweite Lösung.**
+  Grund: Die Befunde der Prüfung A5D40FF1 liegen in der Weboberfläche und werden in `db-manager-web` behoben (Karte 402986A6, PR 8);
+  der Server liefert sie erst mit einem neuen Pin in `web-build.lock.json` aus. Offen bleiben B3 (Reiter am Handy, erst nach
+  Linos Ja zum Bild) und ein Teil von S8: Der Server meldet Passwort-, SQL- und Rechtefehler noch mit demselben Code
+  `database_error`; feinere Ursachen brauchen einen neuen Vertragspfad (siehe Eintrag zu `/api/v25/capabilities`).
