@@ -277,6 +277,8 @@ await step('mobile-nav', async () => {
   await click('Navigation öffnen');
   await pause(500);
   await shot('55-nav-open', { sizes: [390], axe: false });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Navigation schließen' }).last().click();
 });
 await step('keyboard-focus', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
