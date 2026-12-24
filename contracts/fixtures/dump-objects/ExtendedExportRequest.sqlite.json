@@ -1,0 +1,13 @@
+{
+  "connection": {
+    "driver": "sqlite",
+    "database": "placeholder"
+  },
+  "scope": "database",
+  "format": "sql",
+  "objects": [
+    "views",
+    "triggers"
+  ],
+  "if_not_exists": true
+}

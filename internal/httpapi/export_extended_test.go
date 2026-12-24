@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -94,5 +95,23 @@ func TestExtendedExportHTTP(t *testing.T) {
 	}
 	if got := send("GET", "/api/v21/export", "", "token").Code; got != 405 {
 		t.Fatal(got)
+	}
+}
+
+// TestExtendedExportCapabilitiesMatchContractFixture pins the capability response to the
+// API 0.25 fixture that the contract guard validates against the schema.
+func TestExtendedExportCapabilitiesMatchContractFixture(t *testing.T) {
+	a, _ := exportAPI(t)
+	req := httptest.NewRequest("GET", "/api/v21/capabilities", nil)
+	req.Header.Set("Authorization", "Bearer token")
+	out := httptest.NewRecorder()
+	a.ServeHTTP(out, req)
+	want, err := os.ReadFile(filepath.Join("..", "..", "contracts", "fixtures", "dump-objects", "ExtendedExportCapabilities.actual.json"))
+	if err != nil || out.Code != 200 {
+		t.Fatal(err, out.Code)
+	}
+	var got, expected any
+	if json.Unmarshal(out.Body.Bytes(), &got) != nil || json.Unmarshal(want, &expected) != nil || !reflect.DeepEqual(got, expected) {
+		t.Fatalf("capabilities differ from fixture:\n%s", out.Body.String())
 	}
 }
