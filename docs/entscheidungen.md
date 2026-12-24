@@ -21,3 +21,8 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-24 – Objektfähigkeiten auf `GET /api/v25/capabilities`, `/api/v21/capabilities` bleibt unverändert.**
   Grund: Die ausgelieferte Weboberfläche prüft v21 streng (`additionalProperties: false`); zusätzliche Felder hätten den
   Export-Dialog blockiert. Regel: Antworten bestehender Pfade nie erweitern, neue Felder bekommen einen neuen Pfad.
+
+- **2026-12-24 – PostgreSQL-Schemakopie vergibt keine zusätzlichen Rechte.** Funktionen und Prozeduren: `EXECUTE` für `PUBLIC` wird entzogen;
+  `SECURITY DEFINER` eines anderen Kontos blockiert den Plan (nicht in `INVOKER` umschreiben: das ändert, mit wessen Rechten fremder Code läuft).
+  Sichten eines anderen Kontos bekommen `security_invoker` (vor PostgreSQL 15 blockiert der Plan). Grund: Die Kopie gehört dem verbundenen Konto;
+  lieber weniger Rechte als in der Quelle. Eigentümer und Rechte der Quelle zu übernehmen wäre ein eigenes Paket.

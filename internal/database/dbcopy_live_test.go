@@ -156,6 +156,7 @@ func TestLiveDBCopy(t *testing.T) {
 			} else {
 				t.Run("schema", func(t *testing.T) { dcPostgresSchema(&dcHarness{t: t, e: e, c: c}) })
 				t.Run("database", func(t *testing.T) { dcPostgresDatabase(&dcHarness{t: t, e: e, c: c}) })
+				t.Run("rights", func(t *testing.T) { dcPostgresRights(&dcHarness{t: t, e: e, c: c}) })
 			}
 			_ = h
 		})
@@ -1158,5 +1159,102 @@ func dcMySQLMixedSchema(h *dcHarness) {
 	}
 	for _, n := range []string{"dc_m", "dc_m_to"} {
 		h.exec("DROP DATABASE IF EXISTS " + h.q(n))
+	}
+}
+
+// dcPostgresRights proves with two roles that a schema copy, made by a stronger
+// account than the owner of the source objects, hands out no additional rights.
+func dcPostgresRights(h *dcHarness) {
+	t := h.t
+	reset := func() {
+		for _, n := range []string{"rg_own", "rg_own_to", "rg_foreign", "rg_foreign_to", "rg_views", "rg_views_to", "rg_secret"} {
+			h.exec("DROP SCHEMA IF EXISTS " + n + " CASCADE")
+		}
+		h.exec("DROP ROLE IF EXISTS rg_weak")
+		h.exec("DROP ROLE IF EXISTS rg_reader")
+	}
+	reset()
+	defer reset()
+	h.exec("CREATE ROLE rg_weak LOGIN PASSWORD 'public-b1-fixture'")
+	h.exec("CREATE ROLE rg_reader LOGIN PASSWORD 'public-b1-fixture'")
+	h.exec("CREATE SCHEMA rg_secret")
+	h.exec("CREATE TABLE rg_secret.t (v text)")
+	h.exec("INSERT INTO rg_secret.t VALUES ('secret')")
+	req := func(src string) core.DBCopyRequest {
+		r := h.req(src, src+"_to")
+		r.Scope = sp("schema")
+		return r
+	}
+	can := func(role, fn string) string {
+		return h.text("SELECT has_function_privilege('" + role + "', '" + fn + "', 'EXECUTE')::text")
+	}
+
+	// Routines of the connected account: copied, but not executable for everyone.
+	h.exec("CREATE SCHEMA rg_own")
+	h.exec("CREATE FUNCTION rg_own.priv(x integer) RETURNS integer LANGUAGE sql SECURITY DEFINER AS 'SELECT x'")
+	h.exec("CREATE FUNCTION rg_own.priv(x text) RETURNS text LANGUAGE sql AS 'SELECT x'")
+	h.exec(`CREATE PROCEDURE rg_own."Do It"(IN x integer) LANGUAGE sql SECURITY DEFINER AS 'SELECT x'`)
+	h.exec("REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA rg_own FROM PUBLIC")
+	p, res := h.run(core.OpDatabaseCopy, req("rg_own"))
+	h.completed(res)
+	for _, fn := range []string{"rg_own_to.priv(integer)", "rg_own_to.priv(text)", `rg_own_to."Do It"(integer)`} {
+		if can("rg_reader", fn) != "false" {
+			t.Fatalf("copy of %s is executable for everyone; plan %v", fn, p.Statements)
+		}
+	}
+	warned := false
+	for _, w := range p.Warnings {
+		warned = warned || strings.Contains(w, "PUBLIC")
+	}
+	if !warned {
+		t.Fatalf("plan does not say that EXECUTE is revoked: %v", p.Warnings)
+	}
+
+	// SECURITY DEFINER of a weaker role would run with the rights of the copier: refused.
+	h.exec("CREATE SCHEMA rg_foreign")
+	h.exec("GRANT USAGE, CREATE ON SCHEMA rg_foreign TO rg_weak")
+	h.exec("CREATE FUNCTION rg_foreign.peek() RETURNS text LANGUAGE sql SECURITY DEFINER AS 'SELECT v FROM rg_secret.t'")
+	h.exec("ALTER FUNCTION rg_foreign.peek() OWNER TO rg_weak")
+	p = h.mustPlan(core.OpDatabaseCopy, req("rg_foreign"))
+	if p.Executable || !strings.Contains(strings.Join(p.Blockers, " "), "peek()") {
+		t.Fatalf("definer function of another role is not blocked: %#v", p)
+	}
+	res, err := h.executeWith(context.Background(), core.OpDatabaseCopy, req("rg_foreign"), p, core.ObjectOpConfirm{Action: core.OpDatabaseCopy})
+	if err != nil || res.Outcome != "rejected" || res.Reason != "blocked" || h.schemaExists("rg_foreign_to") {
+		t.Fatalf("blocked copy ran: %#v %v", res, err)
+	}
+
+	// Views: one of a weaker role and one with security_invoker keep reading with the caller's rights.
+	h.exec("CREATE SCHEMA rg_views")
+	h.exec("GRANT USAGE, CREATE ON SCHEMA rg_views TO rg_weak")
+	h.exec("CREATE VIEW rg_views.foreign_owned AS SELECT v FROM rg_secret.t")
+	h.exec("ALTER VIEW rg_views.foreign_owned OWNER TO rg_weak")
+	h.exec("CREATE VIEW rg_views.invoker WITH (security_invoker = true, security_barrier = true) AS SELECT v FROM rg_secret.t")
+	h.exec("CREATE VIEW rg_views.plain AS SELECT v FROM rg_secret.t")
+	_, res = h.run(core.OpDatabaseCopy, req("rg_views"))
+	h.completed(res)
+	h.exec("GRANT USAGE ON SCHEMA rg_views_to TO rg_reader")
+	h.exec("GRANT SELECT ON ALL TABLES IN SCHEMA rg_views_to TO rg_reader")
+	reader := h.c
+	reader.Username = "rg_reader"
+	db, cleanup, err := h.e.open(context.Background(), reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	for _, view := range []string{"foreign_owned", "invoker"} {
+		var v string
+		if err := db.QueryRowContext(context.Background(), "SELECT v FROM rg_views_to."+view).Scan(&v); err == nil || !strings.Contains(err.Error(), "permission denied") {
+			t.Fatalf("copied view %s reads with foreign rights: %q %v", view, v, err)
+		}
+	}
+	options := func(view string) string {
+		return h.text("SELECT COALESCE(array_to_string(reloptions, ','), '') FROM pg_class WHERE oid = 'rg_views_to." + view + "'::regclass")
+	}
+	if o := options("invoker"); !strings.Contains(o, "security_barrier=true") || !strings.Contains(o, "security_invoker=true") {
+		t.Fatalf("view options lost: %q", o)
+	}
+	if o := options("plain"); o != "" {
+		t.Fatalf("own view changed: %q", o)
 	}
 }
