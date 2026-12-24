@@ -213,3 +213,16 @@ func TestSQLiteExportObjectsFailureHasNoMarker(t *testing.T) {
 		t.Fatal("limit hit too early", out.String())
 	}
 }
+
+// A table selection with objects names the reason instead of the generic option error.
+func TestExportObjectsWithTableSelectionNamesReason(t *testing.T) {
+	c := sqliteConnection()
+	tables := []core.TableRef{{Name: "t"}}
+	for _, scope := range []string{"tables", "database"} {
+		_, err := core.NormalizeExtendedExport(core.ExportRequest{Connection: c, Scope: scope, Tables: tables, Objects: []string{"views"}})
+		var p *core.Error
+		if !errors.As(err, &p) || p.Code != "invalid_export" || !strings.Contains(p.Message, "Tabellenauswahl") {
+			t.Fatal(scope, err)
+		}
+	}
+}

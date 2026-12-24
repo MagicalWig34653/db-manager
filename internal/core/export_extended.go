@@ -111,6 +111,9 @@ func normalizeExportObjects(r *ExportRequest) error {
 		r.Objects = nil
 		return nil
 	}
+	if len(r.Tables) > 0 || r.Scope == "tables" {
+		return &Error{Code: "invalid_export", Message: "Sichten, Routinen, Trigger und Events gibt es nur beim Export einer ganzen Datenbank, nicht mit einer Tabellenauswahl."}
+	}
 	if r.Format != "sql" || r.Structure == nil || !*r.Structure || (r.Scope != "database" && r.Scope != "server") || r.ViewsAsTables || len(r.Aliases) > 0 {
 		return invalidExportOptions()
 	}
