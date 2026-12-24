@@ -245,15 +245,18 @@ async function dialog(name, open) {
     }
   });
 }
-await dialog('50-dialog-insert', () => page.getByRole('button', { name: /Zeile (einfügen|hinzufügen|anlegen)|Neue Zeile/ }).first().click());
-await dialog('51-dialog-row-actions', async () => {
-  await page.locator('table tbody input[type=checkbox], table tbody [role=checkbox]').first().click();
+await dialog('50-dialog-insert', () => click('Zeile hinzufügen'));
+await dialog('51-dialog-row-selected', () => page.getByRole('checkbox', { name: 'Zeile 1 auswählen' }).check());
+await dialog('52-dialog-row-edit', () => click('Zeile 1 bearbeiten'));
+await dialog('53-dialog-row-delete', () => click('Zeile 1 löschen'));
+await dialog('58-dialog-row-review', async () => {
+  await click('Zeile 1 löschen');
+  await pause(500);
+  await click('Änderung prüfen');
 });
-await dialog('52-dialog-row-edit', async () => {
-  await page.getByRole('button', { name: /Bearbeiten|ändern/i }).first().click();
-});
-await dialog('53-dialog-row-delete', async () => {
-  await page.getByRole('button', { name: /löschen/i }).first().click();
+await dialog('59-dialog-bulk-delete', async () => {
+  await page.getByRole('checkbox', { name: 'Zeile 1 auswählen' }).check();
+  await page.getByTestId('bulk-delete').click();
 });
 await step('buttons-inventory', async () => {
   await go('#/db/bookshop/tabelle/books/daten', 2000);

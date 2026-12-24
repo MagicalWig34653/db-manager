@@ -47,5 +47,7 @@ DBM_TOKEN_FILE="$work/token" DBM_DATA_DIR="$work/data" DBM_ADDRESS=127.0.0.1:183
 server=$!
 for _ in $(seq 1 60); do curl -fs http://127.0.0.1:18391/healthz >/dev/null && break; sleep 0.5; done
 
+curl -sS -X POST http://127.0.0.1:18391/api/v1/connections/test -H "Authorization: Bearer $(cat "$work/token")" \
+  -H 'Content-Type: application/json' -d '{"connection":{"driver":"mysql","host":"localhost","port":13399,"database":"bookshop","username":"auditor","password":"auditpw-only"}}' -w ' HTTP %{http_code}\n'
 cp "$repo/tests/hig-audit/capture.mjs" "$cache/capture.mjs"
 BASE=http://127.0.0.1:18391 TOKEN=$(cat "$work/token") OUT="$out" node "$cache/capture.mjs"

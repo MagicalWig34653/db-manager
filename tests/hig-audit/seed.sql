@@ -2,6 +2,9 @@
 -- Throwaway fixture data for the HIG audit capture.
 CREATE OR REPLACE USER 'auditor'@'%' IDENTIFIED BY 'auditpw-only';
 GRANT ALL ON *.* TO 'auditor'@'%' WITH GRANT OPTION;
+-- Anonymous local users would otherwise take precedence over the wildcard account.
+CREATE OR REPLACE USER 'auditor'@'localhost' IDENTIFIED BY 'auditpw-only';
+GRANT ALL ON *.* TO 'auditor'@'localhost' WITH GRANT OPTION;
 CREATE DATABASE empty_shop CHARACTER SET utf8mb4;
 CREATE DATABASE bookshop CHARACTER SET utf8mb4;
 USE bookshop;
