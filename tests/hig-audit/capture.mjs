@@ -212,20 +212,20 @@ await step('sql-error', async () => {
 const tableTabs = ['daten', 'spalten', 'indizes', 'definition', 'export', 'import', 'ersetzen', 'sql-stapel', 'operationen', 'wartung', 'partitionen'];
 for (const tab of tableTabs) {
   await step(`table-${tab}`, async () => {
-    await go(`#/db/bookshop/tabelle/customers/${tab}`, 2500);
+    await go(`#/db/bookshop/schema/bookshop/tabelle/customers/${tab}`, 2500);
     await shot(`40-table-${tab}`);
   });
 }
 await step('table-long', async () => {
-  await go('#/db/bookshop/tabelle/quarterly_revenue_report_by_region_and_sales_channel_archive/daten', 2500);
+  await go('#/db/bookshop/schema/bookshop/tabelle/quarterly_revenue_report_by_region_and_sales_channel_archive/daten', 2500);
   await shot('41-table-long-names');
 });
 await step('table-empty', async () => {
-  await go('#/db/bookshop/tabelle/empty_table/daten', 2500);
+  await go('#/db/bookshop/schema/bookshop/tabelle/empty_table/daten', 2500);
   await shot('42-table-empty');
 });
 await step('table-fk', async () => {
-  await go('#/db/bookshop/tabelle/orders/daten', 2500);
+  await go('#/db/bookshop/schema/bookshop/tabelle/orders/daten', 2500);
   await shot('43-table-orders', { sizes: [390, 1280] });
 });
 
@@ -234,7 +234,7 @@ async function dialog(name, open) {
   await step(name, async () => {
     for (const width of widths) {
       await page.setViewportSize({ width, height: heights[width] });
-      await go('#/db/bookshop/tabelle/books/daten', 1800);
+      await go('#/db/bookshop/schema/bookshop/tabelle/books/daten', 1800);
       await open();
       await pause(800);
       await shot(name, { sizes: [width] });
@@ -259,7 +259,7 @@ await dialog('59-dialog-bulk-delete', async () => {
   await page.getByTestId('bulk-delete').click();
 });
 await step('buttons-inventory', async () => {
-  await go('#/db/bookshop/tabelle/books/daten', 2000);
+  await go('#/db/bookshop/schema/bookshop/tabelle/books/daten', 2000);
   const names = await page.evaluate(() => [...document.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') || b.innerText).trim()));
   writeFileSync(`${OUT}/buttons-table.json`, JSON.stringify(names));
 });
@@ -287,7 +287,7 @@ await step('keyboard-focus', async () => {
 await step('zoom-200', async () => {
   // 200 % zoom of a 1280 desktop equals a 640 CSS px viewport.
   await page.setViewportSize({ width: 640, height: 400 });
-  for (const [n, hash] of [['data', '#/db/bookshop/tabelle/customers/daten'], ['sql', '#/db/bookshop/sql']]) {
+  for (const [n, hash] of [['data', '#/db/bookshop/schema/bookshop/tabelle/customers/daten'], ['sql', '#/db/bookshop/sql']]) {
     await go(hash, 1800);
     await page.screenshot({ path: `${OUT}/57-zoom200-${n}__640__light.png`, fullPage: true });
     report.push({ file: `57-zoom200-${n}`, ...(await page.evaluate(measure)) });
@@ -296,7 +296,7 @@ await step('zoom-200', async () => {
 
 // --- Loading and error states ----------------------------------------------------------------------
 const views = [
-  ['table', '#/db/bookshop/tabelle/customers/daten'],
+  ['table', '#/db/bookshop/schema/bookshop/tabelle/customers/daten'],
   ['db-overview', '#/db/bookshop/uebersicht'],
   ['server', '#/server/uebersicht'],
   ['users', '#/server/benutzer'],
