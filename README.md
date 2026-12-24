@@ -158,7 +158,7 @@ ersetzt keine unabhängige Abnahme.
 
 ## Entwicklung
 
-Go ab 1.26 laut `go.mod` (lokal geprüft mit 1.27.1).
+Go ab 1.26 laut `go.mod` (lokal geprüft mit 1.27.5).
 
 ```sh
 go test -race -count=1 ./...
