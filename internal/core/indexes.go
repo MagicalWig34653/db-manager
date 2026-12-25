@@ -70,9 +70,9 @@ func IndexesCapabilities() dbplan.Capabilities {
 	for _, driver := range []string{"sqlite", "mysql", "postgres"} {
 		actions := map[string]dbplan.Capability{}
 		for _, action := range []string{"index_create", "index_alter", "index_drop", "index_rename", "primary_set", "primary_drop", "foreign_key_create", "foreign_key_alter", "foreign_key_drop", "fulltext", "spatial", "prefix", "direction", "expression", "partial"} {
-			cap := dbplan.Capability{Support: "limited", Reason: "DB-Rechte gelten; Sperren und lange Laufzeiten möglich. Kein CASCADE, kein automatischer Retry."}
+			cap := dbplan.Capability{Support: "limited", Reason: "Es gelten deine Rechte in der Datenbank. Die Tabelle kann während der Änderung gesperrt sein, und es kann lange dauern. Abhängige Objekte werden nicht mitgelöscht, und nichts wird automatisch wiederholt."}
 			if driver == "sqlite" && action != "index_create" && action != "index_drop" && action != "direction" || driver != "mysql" && (action == "fulltext" || action == "spatial" || action == "prefix") || driver != "postgres" && (action == "expression" || action == "partial") {
-				cap = dbplan.Capability{Support: "unsupported", Reason: "Für diesen Treiber nicht unterstützt; SQLite ohne Tabellenneuaufbau nur CREATE/DROP INDEX."}
+				cap = dbplan.Capability{Support: "unsupported", Reason: "Bei dieser Datenbank nicht möglich. SQLite kann nur Indizes anlegen und löschen."}
 			}
 			if action == "expression" && driver == "postgres" {
 				cap.Reason = "Nur pg_catalog.lower/upper für Textspalten; kein freies SQL."

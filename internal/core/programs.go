@@ -129,14 +129,14 @@ func ProgramsCapabilities() dbplan.Capabilities {
 	c := dbplan.Capabilities{}
 	for _, driver := range []string{"sqlite", "mysql", "postgres"} {
 		for _, kind := range []string{"view", "procedure", "function", "trigger", "event"} {
-			v := dbplan.Capability{Support: dbplan.Limited, Reason: "Nutzer-SQL nur mit Plan und Bestätigung; tatsächliche Datenbankrechte gelten. Abhängigkeiten können unvollständig sein."}
+			v := dbplan.Capability{Support: dbplan.Limited, Reason: "Dein SQL wird erst nach Vorschau und Bestätigung ausgeführt. Es gelten deine Rechte in der Datenbank. Abhängigkeiten werden vielleicht nicht vollständig erkannt."}
 			if driver == "sqlite" && (kind == "procedure" || kind == "function" || kind == "event") || driver == "postgres" && kind == "event" {
-				v = dbplan.Capability{Support: dbplan.Unsupported, Reason: "Dieser Treiber unterstützt diese Objektart nicht."}
+				v = dbplan.Capability{Support: dbplan.Unsupported, Reason: "Diese Objektart gibt es bei dieser Datenbank nicht."}
 			}
 			c.Set(driver, kind, v)
 		}
 		for _, action := range []string{"routine_execute", "scheduler_write", "sqlite_rebuild", "event_errors"} {
-			c.Set(driver, action, dbplan.Capability{Support: dbplan.Unsupported, Reason: "Nicht Bestandteil dieses Pakets; keine Ausführung, Scheduleränderung, Tabellen-Neuaufbau oder portabel verfügbare Eventfehlerliste."})
+			c.Set(driver, action, dbplan.Capability{Support: dbplan.Unsupported, Reason: "Das ist hier nicht möglich."})
 		}
 	}
 	return c

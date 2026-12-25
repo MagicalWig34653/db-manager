@@ -50,11 +50,11 @@ func ServerAdminCapabilities() dbplan.Capabilities {
 	c := dbplan.Capabilities{}
 	for _, driver := range []string{"sqlite", "mysql", "postgres"} {
 		for _, action := range []string{"status", "variables", "processes"} {
-			cap := dbplan.Capability{Support: dbplan.Limited, Reason: "Sichtbarkeit hängt von Serverrechten ab; SQL-Texte werden nicht ausgegeben."}
+			cap := dbplan.Capability{Support: dbplan.Limited, Reason: "Was du siehst, hängt von deinen Rechten auf dem Server ab. SQL-Texte werden nicht angezeigt."}
 			if driver == "sqlite" {
 				cap = dbplan.Capability{Support: dbplan.Unsupported, Reason: "SQLite hat keine Serververwaltung."}
 				if action == "status" {
-					cap = dbplan.Capability{Support: dbplan.Limited, Reason: "Nur SQLite-Version ohne Pfade."}
+					cap = dbplan.Capability{Support: dbplan.Limited, Reason: "Zeigt nur die SQLite-Version."}
 				}
 			}
 			if driver == "postgres" && action == "status" {

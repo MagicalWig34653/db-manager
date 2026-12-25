@@ -266,7 +266,7 @@ func (e *Engine) Dependencies(ctx context.Context, r core.DependenciesRequest) (
 	// The effects of the two structural actions are reported per dependency
 	// (rename first, drop second is encoded in the notes; the plan routes
 	// carry the effect for the concrete action).
-	result := core.DependenciesResult{Driver: r.Connection.Driver, Table: core.ObjectOpTarget{Kind: "table", Schema: desc.Table.Schema, Name: desc.Table.Name}, Dependencies: opEffects(core.OpTableDrop, r.Connection.Driver, deps), Truncated: truncated, Notes: []string{"effect gilt für das Löschen der Tabelle; Pläne nennen die Wirkung für die jeweilige Aktion."}}
+	result := core.DependenciesResult{Driver: r.Connection.Driver, Table: core.ObjectOpTarget{Kind: "table", Schema: desc.Table.Schema, Name: desc.Table.Name}, Dependencies: opEffects(core.OpTableDrop, r.Connection.Driver, deps), Truncated: truncated, Notes: []string{"Die Angaben gelten für das Löschen der Tabelle. Die Vorschau nennt die Wirkung der jeweiligen Aktion."}}
 	if r.Connection.Driver != "postgres" {
 		result.Notes = append(result.Notes, "Sichten werden anhand ihres Quelltextes erkannt (certainty=textual); Trigger werden nicht ausgewertet.")
 	}

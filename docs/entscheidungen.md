@@ -43,3 +43,9 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-25 – Der Pin bleibt auf `1f9aebc`; spätere Commits von db-manager-web PR 8 (bis `3d41f1c`) folgen mit dem nächsten Pin.**
   Grund: Sie kamen nach dem Bau (gleiche Spaltenaktionen nur einmal nennen, Formularzustand beim Tabellenwechsel), und GitHub
   hatte über 35 Minuten keinen freien Läufer für Neubau und erneute Prüfung.
+- **2026-12-25 – Fehlerursache als Antwortheader `X-Error-Cause` (S8).** Werte: `login`, `permission`, `syntax`, `unknown_name`;
+  ohne erkannte Ursache fehlt der Header. Grund: Der Fehlerkörper bestehender Pfade bleibt `database_error` (strenge Prüfung in der
+  Weboberfläche), und die Meldung des Datenbankservers wird weiter nicht weitergegeben. Ersetzt die Aussage vom 24.12., dafür
+  brauche es einen neuen Vertragspfad.
+- **2026-12-25 – Begründungen, Hinweise und Warnungen des Servers sind Nutzertexte (S4).** Die Oberfläche zeigt sie wörtlich an;
+  `internal/httpapi/plain_wording_test.go` hält Entwicklerbegriffe fern.

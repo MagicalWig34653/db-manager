@@ -25,9 +25,9 @@ func (a *API) registerRowsBulk(mux *http.ServeMux) {
 func (a *API) rowsBulkCapabilities(w http.ResponseWriter, r *http.Request) {
 	_, available := a.engine.(core.RowsBulkEngine)
 	writeJSON(w, 200, map[string]any{"contract_version": core.RowsBulkContractVersion, "available": available, "max_rows": core.MaxBulkRows, "max_file_bytes": core.MaxFileValueBytes, "max_request_bytes": MaxRequestBytes, "max_timeout_ms": 60000, "max_lookup_page_size": 100, "drivers": []map[string]string{
-		{"driver": "sqlite", "bulk": "limited", "file_values": "limited", "foreign_key_lookup": "limited", "reason": "Nur geeignete Basistabellen mit stabilem Primärschlüssel; Binärspalten; einfache Fremdschlüssel; SQLite-Sandbox."},
-		{"driver": "mysql", "bulk": "limited", "file_values": "limited", "foreign_key_lookup": "limited", "reason": "Auch MariaDB; schreibend nur transaktionale geeignete Tabellen; Binärspalten; einfache Fremdschlüssel."},
-		{"driver": "postgres", "bulk": "limited", "file_values": "limited", "foreign_key_lookup": "limited", "reason": "Keine Vererbung, Partitionen oder Rewrite-Regeln im Schreibpfad; BYTEA; einfache Fremdschlüssel."},
+		{"driver": "sqlite", "bulk": "limited", "file_values": "limited", "foreign_key_lookup": "limited", "reason": "Nur bei Tabellen mit Primärschlüssel. Fremdschlüssel werden nur nachgeschlagen, wenn sie aus einer Spalte bestehen."},
+		{"driver": "mysql", "bulk": "limited", "file_values": "limited", "foreign_key_lookup": "limited", "reason": "Gilt auch für MariaDB: Ändern geht nur bei Tabellen mit Transaktionen (etwa InnoDB). Fremdschlüssel werden nur nachgeschlagen, wenn sie aus einer Spalte bestehen."},
+		{"driver": "postgres", "bulk": "limited", "file_values": "limited", "foreign_key_lookup": "limited", "reason": "Ändern geht nur in einfachen Tabellen (ohne Vererbung, Partitionen oder Regeln). Fremdschlüssel werden nur nachgeschlagen, wenn sie aus einer Spalte bestehen."},
 	}})
 }
 func (a *API) rowsBulkEngine(w http.ResponseWriter) (core.RowsBulkEngine, bool) {

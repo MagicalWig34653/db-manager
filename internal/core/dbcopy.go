@@ -205,10 +205,10 @@ func DBCopyCapabilities() dbplan.Capabilities {
 	managed := "SQLite: eine Datei ist eine Datenbank. Datenbanken sind verwaltete Kennungen der Verbindung und werden nicht über SQL kopiert oder umbenannt."
 	c.Set("sqlite", OpDatabaseCopy, dbplan.Capability{Support: dbplan.Unsupported, Reason: managed})
 	c.Set("sqlite", OpDatabaseRename, dbplan.Capability{Support: dbplan.Unsupported, Reason: managed})
-	c.Set("mysql", OpDatabaseCopy, dbplan.Capability{Support: dbplan.Limited, Reason: "Neue Datenbank, Tabellen mit Daten, Fremdschlüssel, Sichten, Routinen, Trigger und Ereignisse; nicht atomar (DDL mit implizitem Commit), Teilzustände werden je Phase gemeldet. Rechte werden nicht kopiert."})
-	c.Set("mysql", OpDatabaseRename, dbplan.Capability{Support: dbplan.Limited, Reason: "MySQL und MariaDB kennen kein RENAME DATABASE: Kopieren, Prüfen, danach die Quelle löschen. Die Quelle wird nur nach vollständig verifizierter Kopie und getipptem Quellnamen gelöscht."})
-	c.Set("postgres", OpDatabaseCopy, dbplan.Capability{Support: dbplan.Limited, Reason: "Schema: in einer Transaktion (alles oder nichts), nur ohne benutzerdefinierte Typen, Partitionen, Vererbung und ähnliche Objekte. Datenbank: CREATE DATABASE TEMPLATE, scheitert bei offenen Sitzungen auf der Quelle."})
-	c.Set("postgres", OpDatabaseRename, dbplan.Capability{Support: dbplan.Limited, Reason: "Schema: ALTER SCHEMA RENAME (transaktional). Datenbank: ALTER DATABASE RENAME scheitert, solange Sitzungen mit ihr verbunden sind; diese Verbindung darf nicht auf der umzubenennenden Datenbank liegen."})
+	c.Set("mysql", OpDatabaseCopy, dbplan.Capability{Support: dbplan.Limited, Reason: "Legt eine neue Datenbank an und kopiert Tabellen mit Daten, Fremdschlüssel, Sichten, Routinen, Trigger und Ereignisse. Bricht der Vorgang ab, kann ein Teil schon kopiert sein; das Ergebnis zeigt jeden Schritt. Rechte werden nicht kopiert."})
+	c.Set("mysql", OpDatabaseRename, dbplan.Capability{Support: dbplan.Limited, Reason: "MySQL und MariaDB können Datenbanken nicht umbenennen. Deshalb wird kopiert, geprüft und erst dann die alte Datenbank gelöscht, nur nach vollständiger Prüfung und wenn du ihren Namen eingetippt hast."})
+	c.Set("postgres", OpDatabaseCopy, dbplan.Capability{Support: dbplan.Limited, Reason: "Ein Schema wird ganz oder gar nicht kopiert, und nur ohne eigene Typen, Partitionen, Vererbung und ähnliche Objekte. Eine Datenbank lässt sich nur kopieren, wenn niemand mit ihr verbunden ist."})
+	c.Set("postgres", OpDatabaseRename, dbplan.Capability{Support: dbplan.Limited, Reason: "Ein Schema wird ganz oder gar nicht umbenannt. Eine Datenbank lässt sich nur umbenennen, wenn niemand mit ihr verbunden ist; auch diese Verbindung muss eine andere Datenbank nutzen."})
 	return c
 }
 

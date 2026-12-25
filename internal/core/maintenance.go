@@ -65,22 +65,22 @@ func MaintenanceCapabilities() dbplan.Capabilities {
 	c := dbplan.Capabilities{}
 	for _, driver := range []string{"sqlite", "mysql", "postgres"} {
 		for _, action := range []string{"check", "analyze", "optimize", "repair", "checksum", "vacuum", "reindex"} {
-			cap := dbplan.Capability{Support: dbplan.Unsupported, Reason: "Diese Aktion ist für diesen Treiber nicht verfügbar."}
+			cap := dbplan.Capability{Support: dbplan.Unsupported, Reason: "Diese Aktion gibt es bei dieser Datenbank nicht."}
 			switch driver {
 			case "sqlite":
 				if action == "check" || action == "analyze" {
-					cap = dbplan.Capability{Support: dbplan.Limited, Reason: "Nur main-Basistabellen; Integritätsprüfung ohne rohe Diagnosetexte."}
+					cap = dbplan.Capability{Support: dbplan.Limited, Reason: "Nur normale Tabellen der Hauptdatenbank. Die Prüfung zeigt keine Meldungen der Datenbank im Wortlaut."}
 				}
 				if action == "vacuum" {
 					cap.Reason = "VACUUM ist unter ADR-0004 gesperrt; kein VACUUM INTO und keine Erweiterung der Dateisandbox."
 				}
 			case "mysql":
 				if action == "check" || action == "analyze" || action == "optimize" || action == "repair" || action == "checksum" {
-					cap = dbplan.Capability{Support: dbplan.Limited, Reason: "Engineabhängig; REPAIR nur MyISAM, Aria, ARCHIVE oder CSV. Serverrechte erforderlich; implizite Commits möglich."}
+					cap = dbplan.Capability{Support: dbplan.Limited, Reason: "Hängt von der Tabellenart ab; Reparieren geht nur bei MyISAM, Aria, ARCHIVE und CSV. Dafür braucht dein Konto die nötigen Rechte. Die Aktion lässt sich nicht zurücknehmen."}
 				}
 			case "postgres":
 				if action == "analyze" || action == "vacuum" || action == "reindex" {
-					cap = dbplan.Capability{Support: dbplan.Limited, Reason: "Nur lokale Basistabellen ohne Vererbung oder Partitionierung; Eigentümer oder MAINTAIN-Recht (PostgreSQL ab 17). VACUUM unterstützt full und analyze."}
+					cap = dbplan.Capability{Support: dbplan.Limited, Reason: "Nur eigene Tabellen ohne Vererbung oder Partitionen. Du brauchst dafür Eigentümer- oder Wartungsrechte."}
 				}
 			}
 			c.Set(driver, action, cap)

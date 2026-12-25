@@ -87,7 +87,7 @@ func programSchema(ctx context.Context, env *opEnv, schema string) (string, erro
 // Programs returns a bounded list or one exact catalog object. Definitions are
 // exportable as text; no routine is invoked and no scheduler setting is changed.
 func (e *Engine) Programs(ctx context.Context, r core.ProgramsRequest) (core.ProgramsResult, error) {
-	result := core.ProgramsResult{Driver: r.Connection.Driver, Objects: []core.Program{}, EventErrorsState: "unavailable", Warnings: []string{"Eventfehlerprotokolle sind über diese API nicht verfügbar. Abhängigkeiten aus dynamischem SQL sind nicht vollständig erkennbar."}}
+	result := core.ProgramsResult{Driver: r.Connection.Driver, Objects: []core.Program{}, EventErrorsState: "unavailable", Warnings: []string{"Fehlerprotokolle der Ereignisse werden nicht angezeigt. Abhängigkeiten aus zusammengesetztem SQL werden vielleicht nicht erkannt."}}
 	if r.TimeoutMS < 0 || r.TimeoutMS > 60000 || r.Limit < 0 || r.Limit > core.ProgramsMaxObjects || r.Offset < 0 || r.Offset > 100000 || r.Table != nil && !validTableRef(*r.Table) {
 		return result, invalidProgram()
 	}

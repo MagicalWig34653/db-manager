@@ -54,7 +54,7 @@ func (e *Engine) Partitions(ctx context.Context, r core.PartitionRequest) (core.
 }
 
 func readPartitions(ctx context.Context, env *opEnv, ref core.TableRef) (core.PartitionsResult, error) {
-	p := core.PartitionsResult{Driver: env.c.Driver, Table: ref, Partitions: []core.PartitionInfo{}, Notes: []string{"Zeilenzahlen sind Katalogschätzungen; kein atomarer Schemasnapshot."}}
+	p := core.PartitionsResult{Driver: env.c.Driver, Table: ref, Partitions: []core.PartitionInfo{}, Notes: []string{"Die Zeilenzahlen sind Schätzungen der Datenbank und können sich während des Ladens ändern."}}
 	var rows *sql.Rows
 	var err error
 	if env.c.Driver == "mysql" {

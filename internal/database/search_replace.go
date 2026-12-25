@@ -95,7 +95,7 @@ func replacePrepare(ctx context.Context, s *mutationSession, r core.ReplaceReque
 			return state, err
 		}
 		if unsupported {
-			return state, public("unsupported_search", "Vererbung, Partitionen und Rewrite-Regeln sind ausgeschlossen.")
+			return state, public("unsupported_search", "Tabellen mit Vererbung, Partitionen oder Regeln werden hier nicht geändert.")
 		}
 		table = "ONLY " + table
 	}
@@ -148,7 +148,7 @@ func replacePrepare(ctx context.Context, s *mutationSession, r core.ReplaceReque
 		return state, rowConflict()
 	}
 	state = replaceState{description: d, rows: [][]core.Cell{}, after: []core.Cell{}, position: position}
-	plan := core.ReplacePlan{Driver: s.driver, Table: d.Table, Column: *r.Column, Examples: []core.ReplaceExample{}, Statements: []string{}, Warnings: []string{"Vollständiger begrenzter Tabellenbestand und berechnete Werte werden geprüft. Kollation und native Ersetzungsfunktion bestimmen die Semantik.", "Trigger und Kaskaden können zusätzliche oder externe Wirkungen haben. Kein automatischer Retry; ABA bleibt unerkennbar."}}
+	plan := core.ReplacePlan{Driver: s.driver, Table: d.Table, Column: *r.Column, Examples: []core.ReplaceExample{}, Statements: []string{}, Warnings: []string{"Geprüft werden alle Zeilen innerhalb der Obergrenze und die neuen Werte. Wie verglichen und ersetzt wird, bestimmt die Datenbank.", "Automatische Folgeaktionen der Datenbank (Trigger, Kaskaden) können weitere Daten ändern. Nichts wird automatisch wiederholt. Ändert jemand gleichzeitig dieselben Zeilen und stellt sie wieder her, fällt das nicht auf."}}
 	// AffectedRows counts values changed by the native expression. LIKE
 	// collation can match a literal whose case-sensitive REPLACE is a no-op.
 	for _, row := range set.Rows {
