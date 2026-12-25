@@ -41,3 +41,6 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
   Bereich `go test -race ./...` wiederholte; jetzt laufen die Go-Tests einmal. `small` gibt es nur für Bereiche ohne Ändern
   oder Löschen bestehender Daten; unbekannte Dateien sind `full`. `:latest` kommt nur noch aus grünen full-Läufen.
 
+- **2026-12-25 – Web-Pin auf db-manager-web `d58394d` (Karte 402986A6).** Grund: Der gemergte HIG-Stand (Alltagssprache,
+  Spaltenreihenfolge an Tablet und Rechner) soll ausgeliefert werden. Die Anpassungen der Web-Runtime-Tests stammen aus PR 19
+  (Karte 530F7261). Deren Server-Änderungen sind hier nicht enthalten.
