@@ -104,8 +104,8 @@ func AccountCapabilities() dbplan.Capabilities {
 	c := dbplan.Capabilities{}
 	for _, action := range append([]string{"list", "inspect"}, AccountActions...) {
 		c.Set("sqlite", action, dbplan.Capability{Support: dbplan.Unsupported, Reason: "SQLite verwaltet keine Datenbankkonten oder Serverrechte."})
-		c.Set("mysql", action, dbplan.Capability{Support: dbplan.Limited, Reason: "Serverrechte erforderlich; Rollen und Kontosperren werden anhand der Serverversion geprüft. Kopie umfasst direkte SQL-Rechte und Rollen, keine Anmeldedaten oder Ressourcenlimits."})
-		c.Set("postgres", action, dbplan.Capability{Support: dbplan.Limited, Reason: "Serverrechte erforderlich; Rechte im verbundenen Datenbankkatalog, globale Rollenattribute nur lesend. Sperren setzt NOLOGIN; bestehende Sitzungen bleiben aktiv."})
+		c.Set("mysql", action, dbplan.Capability{Support: dbplan.Limited, Reason: "Du brauchst die nötigen Rechte auf dem Server. Was bei Rollen und Sperren geht, hängt von der Serverversion ab. Eine Kopie übernimmt Rechte und Rollen, aber kein Passwort und keine Nutzungsgrenzen."})
+		c.Set("postgres", action, dbplan.Capability{Support: dbplan.Limited, Reason: "Du brauchst die nötigen Rechte auf dem Server. Rechte gelten in der verbundenen Datenbank; serverweite Eigenschaften lassen sich nur ansehen. Sperren verhindert neue Anmeldungen, laufende Sitzungen bleiben aktiv."})
 	}
 	c.Set("postgres", "flush", dbplan.Capability{Support: dbplan.Unsupported, Reason: "PostgreSQL benötigt kein FLUSH PRIVILEGES."})
 	return c

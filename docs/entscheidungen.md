@@ -54,3 +54,12 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-29 – Web-Pin auf db-manager-web `f4a038e` (Karte 402986A6).** Grund: Der bisherige Stand `d58394d` enthielt die am 25.12.
   gewählten zwei Menüs und den eingeklappten SQL-Stapel-Hinweis noch nicht. PR 19 pinnt einen älteren Stand (`1f9aebc`) und darf den
   Pin beim Nachziehen nicht zurücksetzen.
+- **2026-12-25 – Fehlerursache als Antwortheader `X-Error-Cause` (S8).** Werte: `login`, `permission`, `syntax`, `unknown_name`;
+  ohne erkannte Ursache fehlt der Header. Grund: Der Fehlerkörper bestehender Pfade bleibt `database_error` (strenge Prüfung in der
+  Weboberfläche), und die Meldung des Datenbankservers wird weiter nicht weitergegeben. Ersetzt die Aussage vom 24.12., dafür
+  brauche es einen neuen Vertragspfad.
+- **2026-12-25 – Begründungen, Hinweise und Warnungen des Servers sind Nutzertexte (S4).** Die Oberfläche zeigt sie wörtlich an;
+  `internal/httpapi/plain_wording_test.go` hält Entwicklerbegriffe fern.
+- **2026-12-29 – Die beiden Server-Entscheidungen vom 25.12. (S4, S8) kommen ohne den Rest von PR 19 nach `main`.**
+  Grund: Die Abnahme zu f-d4ca665c fand, dass `main` bei SQL-Fehlern keine Ursache nennt; die ausgelieferte Oberfläche wertet
+  `X-Error-Cause` schon aus. Übernommen ist genau Commit `d0df032` aus PR 19; Pin und Assets bleiben wie auf `main`.

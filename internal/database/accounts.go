@@ -304,7 +304,7 @@ func accountServerFeatures(version string, maria bool) (roles, lock bool, err er
 
 func (e *Engine) AccountAccess(parent context.Context, r core.AccountRequest) (out core.AccountAccess, err error) {
 	out.Actions = []string{}
-	out.Notes = []string{"Konservative Anzeigehilfe, keine Autorisierung. Objektbezogene Rechte und geerbte Rechte können zusätzliche Aktionen erlauben; der Datenbankserver entscheidet bei Ausführung."}
+	out.Notes = []string{"Diese Übersicht ist nur ein Anhaltspunkt. Rechte auf einzelne Objekte oder geerbte Rechte können mehr erlauben. Was wirklich geht, entscheidet die Datenbank beim Ausführen."}
 	if err = validateAccounts(r, "list"); err != nil {
 		return
 	}

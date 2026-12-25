@@ -17,9 +17,9 @@ func (a *API) registerSQLBatch(mux *http.ServeMux) {
 func (a *API) sqlBatchCapabilities(w http.ResponseWriter, r *http.Request) {
 	_, available := a.engine.(core.SQLBatchEngine)
 	writeJSON(w, 200, map[string]any{"contract_version": core.SQLBatchContractVersion, "available": available, "max_statements": 100, "max_sql_bytes": 1048576, "max_rows": 10000, "max_timeout_ms": 60000, "max_response_bytes": 8388608, "confirmation_required": true, "explain_analyze": false, "drivers": []map[string]string{
-		{"driver": "sqlite", "batch": "limited", "explain": "limited", "simulation": "limited", "reason": "SQLite-Sandbox; Simulation einfacher DML ohne RETURNING und virtuelle Tabellen, Rollback erforderlich."},
-		{"driver": "mysql", "batch": "limited", "explain": "limited", "simulation": "unsupported", "reason": "Auch MariaDB: keine allgemeine Rücknahme von Engine-, Trigger- und externen Effekten; maximal 100 Warncodes ohne Rohtext."},
-		{"driver": "postgres", "batch": "limited", "explain": "limited", "simulation": "unsupported", "reason": "Sequenzen und externe Effekte sind nicht allgemein rücknehmbar; Serverhinweise nicht erfasst."},
+		{"driver": "sqlite", "batch": "limited", "explain": "limited", "simulation": "limited", "reason": "Die Simulation führt einfache Änderungen aus und nimmt sie wieder zurück (nicht mit RETURNING oder virtuellen Tabellen)."},
+		{"driver": "mysql", "batch": "limited", "explain": "limited", "simulation": "unsupported", "reason": "Gilt auch für MariaDB: Nicht jede Wirkung lässt sich zurücknehmen, etwa durch Trigger oder außerhalb der Datenbank. Höchstens 100 Warnungen, nur als Nummer."},
+		{"driver": "postgres", "batch": "limited", "explain": "limited", "simulation": "unsupported", "reason": "Sequenzen und Wirkungen außerhalb der Datenbank lassen sich nicht immer zurücknehmen. Hinweise des Datenbankservers werden nicht angezeigt."},
 	}})
 }
 func (a *API) sqlBatchAction(w http.ResponseWriter, r *http.Request, action string) {

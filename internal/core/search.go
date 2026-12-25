@@ -83,9 +83,9 @@ type SearchDriverCapability struct {
 
 func SearchCapabilities() map[string]SearchDriverCapability {
 	return map[string]SearchDriverCapability{
-		"sqlite":   {[]string{"substring", "all_words", "exact"}, []string{"substring", "exact"}, "Nur Textspalten; keine Regex-Erweiterung geladen; Ersetzen nur mit stabilem Primärschlüssel und vollständig begrenztem Tabellenbestand."},
-		"mysql":    {[]string{"substring", "all_words", "exact", "regex"}, []string{"substring", "exact", "regex"}, "MariaDB über mysql; native REGEXP/REGEXP_REPLACE-Semantik; Ersetzen nur InnoDB mit stabilem Primärschlüssel und vollständig begrenztem Tabellenbestand."},
-		"postgres": {[]string{"substring", "all_words", "exact", "regex"}, []string{"substring", "exact", "regex"}, "Native POSIX-Regex; Ersetzen nur Basistabellen ohne Vererbung, Partitionen oder Rewrite-Regeln mit stabilem Primärschlüssel."},
+		"sqlite":   {[]string{"substring", "all_words", "exact"}, []string{"substring", "exact"}, "Durchsucht nur Textspalten, ohne reguläre Ausdrücke. Ersetzen geht nur in Tabellen mit Primärschlüssel, deren Zeilen alle innerhalb der Obergrenze liegen."},
+		"mysql":    {[]string{"substring", "all_words", "exact", "regex"}, []string{"substring", "exact", "regex"}, "Reguläre Ausdrücke gelten so, wie die Datenbank sie versteht. Ersetzen geht nur in InnoDB-Tabellen mit Primärschlüssel, deren Zeilen alle innerhalb der Obergrenze liegen."},
+		"postgres": {[]string{"substring", "all_words", "exact", "regex"}, []string{"substring", "exact", "regex"}, "Reguläre Ausdrücke nach PostgreSQL-Regeln. Ersetzen geht nur in einfachen Tabellen mit Primärschlüssel (ohne Vererbung, Partitionen oder Regeln)."},
 	}
 }
 
