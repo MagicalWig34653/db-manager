@@ -28,6 +28,7 @@ jobs:
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-server mariadb-client fonts-dejavu fonts-noto-core >/dev/null
           sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/mariadbd || true
           npx --yes playwright@1 install-deps chromium >/dev/null
       - run: bash tests/hig-audit/run.sh
         timeout-minutes: 15
