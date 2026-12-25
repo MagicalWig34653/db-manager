@@ -57,6 +57,9 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
   Grund: Jeder Push an einem PR-Zweig startete jeden Workflow doppelt, alte Läufe blieben in der Warteschlange. Folge: Ein Zweig ohne PR
   hat keine CI, und Tags (`v*`) starten nur noch den Workflow Container-Image. Branchschutz und Skripte im Repository brauchen die
   Zweig-`push`-Läufe nicht. Auf `main` darf GitHub trotzdem einen noch wartenden Lauf durch den neueren ersetzen.
+- **2026-12-25 – Web-Pin auf db-manager-web `d58394d` (Karte 402986A6).** Grund: Der gemergte HIG-Stand (Alltagssprache,
+  Spaltenreihenfolge an Tablet und Rechner) soll ausgeliefert werden. Die Anpassungen der Web-Runtime-Tests stammen aus PR 19
+  (Karte 530F7261). Deren Server-Änderungen sind hier nicht enthalten.
 - **2026-12-25 – Web-Pin auf db-manager-web `c84faa5` (ersetzt den Eintrag zu `e8c5a65`).** Grund: Der Stand enthält zusätzlich
   die von Lino freigegebenen Änderungen zu B3 (zwei Ansichtsmenüs an Handy und Tablet) und S4 (eingeklappte Hinweise beim
   SQL-Stapel); die Aufnahmen stammen genau von diesem Commit. Er umfasst auch den Stand `d58394d` aus dem Pin-Zweig zu Karte 402986A6.
