@@ -1,8 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 name: Suche und Ersetzen (API 0.14)
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   native-linux-amd64:
     runs-on: ubuntu-latest
