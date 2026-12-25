@@ -60,3 +60,5 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-25 – Web-Pin auf db-manager-web `c84faa5` (ersetzt den Eintrag zu `e8c5a65`).** Grund: Der Stand enthält zusätzlich
   die von Lino freigegebenen Änderungen zu B3 (zwei Ansichtsmenüs an Handy und Tablet) und S4 (eingeklappte Hinweise beim
   SQL-Stapel); die Aufnahmen stammen genau von diesem Commit. Er umfasst auch den Stand `d58394d` aus dem Pin-Zweig zu Karte 402986A6.
+- **2026-12-25 – Web-Pin auf db-manager-web `dbb9baa` (ersetzt den Eintrag zu `c84faa5`).** Grund: Bei 390 px war die
+  Knopfreihe im Löschdialog breiter als der Dialog und schob den Inhalt über den rechten Rand; die Knöpfe brechen jetzt um.

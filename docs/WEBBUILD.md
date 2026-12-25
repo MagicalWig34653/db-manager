@@ -266,9 +266,10 @@ Das Lock pinnt Web-Branch `release/pin-bundle6` auf `3e422ddd71bd32219f062c39add
 
 ## Pin HIG-Behebung (25.12.2026)
 
-Das Lock pinnt db-manager-web auf `c84faa53fb0049672998d29bf57ae151eaed9aeb`
-([PR 13](https://github.com/MagicalWig34653/db-manager-web/pull/13), enthält die PRs 8 bis 15). Damit sind die Blocker
+Das Lock pinnt db-manager-web auf `dbb9baa2bc38e153153708a51e1517467134b635`
+([PR 16](https://github.com/MagicalWig34653/db-manager-web/pull/16), enthält die PRs 8 bis 15). Damit sind die Blocker
 B1 bis B3 und die schweren Befunde der HIG-Prüfung in der Oberfläche behoben, einschließlich Fehlerursache aus
 `X-Error-Cause`, Rückmeldung bei abgelehntem Zugangsschlüssel, Spaltenaktionen am Tablet, zwei Ansichtsmenüs an Handy
-und Tablet (B3) und eingeklappten Hinweisen beim SQL-Stapel (S4). Verträge, `package-lock.json` und Toolchain sind
+und Tablet (B3) eingeklappten Hinweisen beim SQL-Stapel (S4) und umbrechenden
+Dialogknöpfen am schmalen Handy. Verträge, `package-lock.json` und Toolchain sind
 unverändert.
