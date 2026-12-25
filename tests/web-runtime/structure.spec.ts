@@ -89,7 +89,7 @@ for (const driver of ['sqlite', 'postgresql']) {
       });
       await expect(panel.getByText('Teilweise erfasst', { exact: true })).toBeVisible();
       await expect(panel.getByText('Nicht verfügbar', { exact: true })).toBeVisible();
-      await expect(expression.getByText('Hilfsterm', { exact: true })).toBeVisible();
+      await expect(expression.getByText('Hilfsspalte', { exact: true })).toBeVisible();
       await expect(expression.getByText('Zeilenkennung (rowid)', { exact: true })).toBeVisible();
       await expect(panel.getByRole('article', { name: /^Prüfbedingung/ })).toHaveCount(0);
       await expect(
