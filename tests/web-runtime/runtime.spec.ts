@@ -54,7 +54,7 @@ for (const driver of ['sqlite', 'postgres']) {
     await page.addInitScript(() => { window.cspViolations = []; document.addEventListener('securitypolicyviolation', (event) => window.cspViolations.push(event.violatedDirective)); });
     await page.goto('/');
     await page.getByRole('button', { name: 'Verbindung hinzufügen', exact: true }).first().click();
-    await expect(page.getByText(/Der Zugriffstoken fehlt oder ist ungültig/)).toBeVisible();
+    await expect(page.getByText(/Der Zugangsschlüssel fehlt oder ist ungültig/)).toBeVisible();
     await page.getByRole('button', { name: 'Schließen' }).click();
     await setToken(page, settings.token); await connect(page, driver);
     await page.getByRole('button', { name: 'f2b_values' }).click();
