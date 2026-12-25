@@ -1,0 +1,40 @@
+name: HIG evidence capture
+on:
+  push:
+    branches: [brain/hig-fix-2412-evidence]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26.12.1'
+      - run: npm install -g npm@11.20.0
+      - run: python3 scripts/build-web.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webui
+          path: |
+            internal/webui/assets-manifest.json
+            internal/webui/static
+      - run: |
+          sudo systemctl stop mysql || true
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-server mariadb-client fonts-dejavu fonts-noto-core >/dev/null
+          sudo systemctl stop mariadb || true
+          npx --yes playwright@1 install-deps chromium >/dev/null
+      - run: bash tests/hig-audit/run.sh
+        timeout-minutes: 15
+        env:
+          ONLY: '^(token-dialog|home-token|connect-dialog|home-connected|server-benutzer|db-(suche|export|sql-stapel|tabelle-anlegen)|sql-error|table-(daten|spalten|indizes|ersetzen)|loading-table|error-table)$'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hig-shots
+          path: ~/hig-audit-out
