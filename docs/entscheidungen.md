@@ -31,3 +31,6 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-25 – Web-Pin auf db-manager-web `1f9aebc` (Stand von PR 8, noch nicht gemergt).**
   Grund: Der Stand ist in der Web-CI grün und über den PR dauerhaft erreichbar; `build-web.py` holt den vollen Commit, nicht
   die Branchspitze. Die Befunde der Apple-App (A1–A7) sind höchstens „Mittel“ und gehören nicht in diese Behebung.
+- **2026-12-25 – Der Pin bleibt auf `1f9aebc`; spätere Commits von db-manager-web PR 8 (bis `3d41f1c`) folgen mit dem nächsten Pin.**
+  Grund: Sie kamen nach dem Bau (gleiche Spaltenaktionen nur einmal nennen, Formularzustand beim Tabellenwechsel), und GitHub
+  hatte über 35 Minuten keinen freien Läufer für Neubau und erneute Prüfung.
