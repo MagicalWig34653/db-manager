@@ -124,6 +124,18 @@ class DeployScripts(unittest.TestCase):
         self.assertNotEqual(settings('--set', 'DB_TLS=bogus').returncode, 0)
         self.assertEqual(settings('--get', 'DBM_PORT').stdout.strip(), '9000')
 
+class GoToolchain(unittest.TestCase):
+    """The image and CI build with a Go release that carries the known standard library security fixes."""
+    MINIMUM = (1, 27, 5)
+
+    def test_image_and_workflows_use_a_patched_go(self):
+        pins = {'Dockerfile': re.findall(r'golang:([\d.]+)-', (ROOT / 'Dockerfile').read_text())}
+        for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            pins[path.name] = re.findall(r"go-version:\s*'?([\d.]+)", path.read_text())
+        self.assertTrue(pins['Dockerfile'])
+        old = {name: v for name, found in pins.items() for v in found if tuple(map(int, v.split('.'))) < self.MINIMUM}
+        self.assertEqual(old, {})
+
 
 if __name__ == '__main__':
     unittest.main()

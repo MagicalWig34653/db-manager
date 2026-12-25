@@ -39,6 +39,17 @@ type pgSeq struct {
 
 type pgDef struct{ name, table, text string }
 
+type pgFunc struct {
+	name, text, revoke string
+	foreignDefiner     bool // SECURITY DEFINER owned by another role than the connected one
+}
+
+type pgView struct {
+	name, text, dropped           string // dropped: view options the copy does not take over
+	invoker, barrier, foreignRole bool
+	invokerSupported              bool // security_invoker exists since PostgreSQL 15
+}
+
 func pgNamespaceExists(ctx context.Context, q metadataQuerier, name string) (bool, error) {
 	var found string
 	err := q.QueryRowContext(ctx, "SELECT nspname FROM pg_namespace WHERE nspname = $1", name).Scan(&found)
@@ -411,9 +422,15 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 			st.view.Objects = append(st.view.Objects, core.DBCopyObject{Kind: "function", Name: f.name, Action: "unsupported"})
 			continue
 		}
-		st.steps = append(st.steps, dcStep{phase: "functions", kind: "function", name: f.name, stmts: []string{f.text}})
+		if f.foreignDefiner {
+			block("Die Funktion %s läuft mit den Rechten ihres Eigentümers (SECURITY DEFINER), und das ist nicht das verbundene Konto. Die Kopie liefe mit den Rechten des verbundenen Kontos, deshalb wird das Schema so nicht kopiert. Nächster Schritt: die Kopie mit dem Konto ausführen, dem die Funktion gehört.", f.name)
+		}
+		st.steps = append(st.steps, dcStep{phase: "functions", kind: "function", name: f.name, stmts: []string{f.text, f.revoke}})
 		st.view.Objects = append(st.view.Objects, core.DBCopyObject{Kind: "function", Name: f.name, Action: "create"})
 		st.expect["function"] = append(st.expect["function"], f.name)
+	}
+	if len(st.expect["function"]) > 0 {
+		warn("Funktionen und Prozeduren der Kopie darf zunächst nur ihr Eigentümer (das verbundene Konto) ausführen: das Standardrecht für PUBLIC wird entzogen. Benötigte Ausführungsrechte nach der Kopie einzeln vergeben.")
 	}
 	if withData {
 		for _, t := range tables {
@@ -442,11 +459,31 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 		st.expect["fk"] = append(st.expect["fk"], fk.table+"\x00"+fk.name)
 	}
 	for _, v := range viewDefs {
-		st.steps = append(st.steps, dcStep{phase: "views", kind: "view", name: v.name, stmts: []string{"CREATE VIEW " + q.id(dst, v.name) + " AS " + v.text}})
+		// Without security_invoker a view reads with the rights of its owner, which in the copy is the connected account.
+		invoker := v.invoker || v.foreignRole
+		var options []string
+		if v.barrier {
+			options = append(options, "security_barrier = true")
+		}
+		if invoker {
+			options = append(options, "security_invoker = true")
+		}
+		create := "CREATE VIEW " + q.id(dst, v.name)
+		if len(options) > 0 {
+			create += " WITH (" + strings.Join(options, ", ") + ")"
+		}
+		if v.foreignRole && !v.invoker {
+			if v.invokerSupported {
+				warn("Die Sicht %s gehört einem anderen Konto. Die Kopie prüft Leserechte mit dem Konto der abfragenden Person (security_invoker), damit sie nicht mit den Rechten des verbundenen Kontos liest.", v.name)
+			} else {
+				block("Die Sicht %s gehört einem anderen Konto und läse in der Kopie mit den Rechten des verbundenen Kontos. Erst ab PostgreSQL 15 lässt sich das verhindern; das Schema wird so nicht kopiert. Nächster Schritt: die Kopie mit dem Konto ausführen, dem die Sicht gehört.", v.name)
+			}
+		}
+		st.steps = append(st.steps, dcStep{phase: "views", kind: "view", name: v.name, stmts: []string{create + " AS " + v.text}})
 		st.view.Objects = append(st.view.Objects, core.DBCopyObject{Kind: "view", Name: v.name, Action: "create"})
 		st.expect["view"] = append(st.expect["view"], v.name)
-		if v.table != "" {
-			warn("Die Sicht %s hat Optionen (%s), die nicht kopiert werden.", v.name, v.table)
+		if v.dropped != "" {
+			warn("Die Sicht %s hat Optionen (%s), die nicht kopiert werden.", v.name, v.dropped)
 		}
 	}
 	for _, t := range trigs {
@@ -459,6 +496,26 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 		st.steps = append(st.steps, dcStep{phase: "triggers", kind: "trigger", name: t.table + "." + t.name, stmts: []string{t.text}})
 		st.view.Objects = append(st.view.Objects, core.DBCopyObject{Kind: "trigger", Name: t.name, Action: "create"})
 		st.expect["trigger"] = append(st.expect["trigger"], t.table+"\x00"+t.name)
+	}
+	// Default privileges of the connected account apply to everything created
+	// above. They are revoked after the last object, inside the same transaction.
+	grantees, err := pgDefaultGrantees(ctx, sess)
+	if err != nil {
+		return nil, err
+	}
+	if len(grantees) > 0 {
+		from, names := make([]string, len(grantees)), make([]string, len(grantees))
+		for i, g := range grantees {
+			from[i], names[i] = "PUBLIC", "PUBLIC (alle Konten)"
+			if g.Valid {
+				from[i], names[i] = q.id(g.String), g.String
+			}
+		}
+		last := &st.steps[len(st.steps)-1]
+		for _, on := range []string{"SCHEMA ", "ALL TABLES IN SCHEMA ", "ALL SEQUENCES IN SCHEMA ", "ALL ROUTINES IN SCHEMA "} {
+			last.stmts = append(last.stmts, "REVOKE ALL ON "+on+q.id(dst)+" FROM "+strings.Join(from, ", "))
+		}
+		warn("Die Standardrechte (ALTER DEFAULT PRIVILEGES) des verbundenen Kontos würden der Kopie zusätzliche Rechte geben. Sie werden in der Kopie entzogen für: %s.", strings.Join(names, ", "))
 	}
 	if q.err != nil {
 		return nil, invalidCopy("Ein Objektname ist nicht verwendbar.")
@@ -478,6 +535,25 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 		warn("Daten werden pro Tabelle mit INSERT ... SELECT kopiert und anschließend über Zeilenzahl und Prüfsumme gegen die Quelle verglichen.")
 	}
 	return st, nil
+}
+
+// pgDefaultGrantees lists who the default privileges of the connected account
+// give rights on new objects; a NULL name is PUBLIC. Only entries without a
+// schema can apply: the target schema does not exist yet.
+func pgDefaultGrantees(ctx context.Context, q metadataQuerier) ([]sql.NullString, error) {
+	var out []sql.NullString
+	err := dcRows(ctx, q, `SELECT DISTINCT r.rolname FROM pg_default_acl d CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+		LEFT JOIN pg_roles r ON r.oid = a.grantee
+		WHERE d.defaclnamespace = 0 AND d.defaclobjtype IN ('r','S','f','n') AND a.grantee <> d.defaclrole
+		AND d.defaclrole = (SELECT oid FROM pg_roles WHERE rolname = current_user) ORDER BY r.rolname`, nil, func(r *sql.Rows) error {
+		var name sql.NullString
+		if err := r.Scan(&name); err != nil {
+			return err
+		}
+		out = append(out, name)
+		return nil
+	})
+	return out, err
 }
 
 func max64(a, b int64) int64 {
@@ -600,17 +676,18 @@ func pgNamedDefs(ctx context.Context, q metadataQuerier, query, schema string) (
 // pgFunctions returns the function definitions with the header rewritten to
 // the target schema. A definition whose header cannot be recognised exactly is
 // returned with empty text (reported as unsupported).
-func pgFunctions(ctx context.Context, sess metadataQuerier, q *dcQuoter, src, dst string) ([]pgDef, error) {
-	var out []pgDef
-	err := dcRows(ctx, sess, `SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', quote_ident(n.nspname) || '.' || quote_ident(p.proname), quote_ident(p.proname), p.prokind::text, CASE WHEN p.prokind IN ('f','p') THEN pg_get_functiondef(p.oid) ELSE '' END
+func pgFunctions(ctx context.Context, sess metadataQuerier, q *dcQuoter, src, dst string) ([]pgFunc, error) {
+	var out []pgFunc
+	err := dcRows(ctx, sess, `SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', quote_ident(n.nspname) || '.' || quote_ident(p.proname), quote_ident(p.proname), p.prokind::text, CASE WHEN p.prokind IN ('f','p') THEN pg_get_functiondef(p.oid) ELSE '' END, pg_get_function_identity_arguments(p.oid), p.prosecdef AND p.proowner <> (SELECT oid FROM pg_roles WHERE rolname = current_user)
 		FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
 		WHERE n.nspname = $1 AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
 		ORDER BY p.proname, p.oid LIMIT $2`, []any{src, core.DBCopyMaxObjects + 1}, func(r *sql.Rows) error {
-		var label, qualified, quoted, kind, def string
-		if err := r.Scan(&label, &qualified, &quoted, &kind, &def); err != nil {
+		var label, qualified, quoted, kind, def, args string
+		var foreign bool
+		if err := r.Scan(&label, &qualified, &quoted, &kind, &def, &args, &foreign); err != nil {
 			return err
 		}
-		d := pgDef{name: label}
+		d := pgFunc{name: label, foreignDefiner: foreign}
 		if def != "" {
 			word := "FUNCTION"
 			if kind == "p" {
@@ -619,6 +696,8 @@ func pgFunctions(ctx context.Context, sess metadataQuerier, q *dcQuoter, src, ds
 			prefix := "CREATE OR REPLACE " + word + " " + qualified + "("
 			if strings.HasPrefix(def, prefix) {
 				d.text = "CREATE " + word + " " + q.id(dst) + "." + quoted + "(" + strings.TrimPrefix(def, prefix)
+				// New routines are executable by PUBLIC; grants are not copied, so take that away.
+				d.revoke = "REVOKE EXECUTE ON ROUTINE " + q.id(dst) + "." + quoted + "(" + args + ") FROM PUBLIC"
 			}
 		}
 		out = append(out, d)
@@ -656,20 +735,24 @@ func pgTriggers(ctx context.Context, sess metadataQuerier, q *dcQuoter, src stri
 // pgViews returns view bodies in dependency order. The body is produced with
 // the source in the search path, so references to its objects are unqualified
 // and resolve to the copies when run with the target as search path.
-func pgViews(ctx context.Context, sess metadataQuerier, src string, views []pgRel) ([]pgDef, error) {
+func pgViews(ctx context.Context, sess metadataQuerier, src string, views []pgRel) ([]pgView, error) {
 	if len(views) == 0 {
 		return nil, nil
 	}
-	bodies := map[string]pgDef{}
+	bodies := map[string]pgView{}
 	for _, v := range views {
+		d := pgView{name: v.name}
 		var text string
-		if err := sess.QueryRowContext(ctx, "SELECT pg_get_viewdef($1::oid, true)", v.oid).Scan(&text); err != nil {
+		if err := sess.QueryRowContext(ctx, `SELECT pg_get_viewdef(c.oid, true),
+			COALESCE((SELECT o.option_value::boolean FROM pg_options_to_table(c.reloptions) o WHERE o.option_name = 'security_invoker'), false),
+			COALESCE((SELECT o.option_value::boolean FROM pg_options_to_table(c.reloptions) o WHERE o.option_name = 'security_barrier'), false),
+			c.relowner <> (SELECT oid FROM pg_roles WHERE rolname = current_user),
+			current_setting('server_version_num')::int >= 150000,
+			COALESCE((SELECT string_agg(o.option_name || '=' || o.option_value, ',') FROM pg_options_to_table(c.reloptions) o WHERE o.option_name NOT IN ('security_invoker', 'security_barrier')), '')
+			FROM pg_class c WHERE c.oid = $1::oid`, v.oid).Scan(&text, &d.invoker, &d.barrier, &d.foreignRole, &d.invokerSupported, &d.dropped); err != nil {
 			return nil, err
 		}
-		d := pgDef{name: v.name, text: strings.TrimSuffix(strings.TrimSpace(text), ";")}
-		if v.reloptions.Valid && v.reloptions.String != "" {
-			d.table = v.reloptions.String
-		}
+		d.text = strings.TrimSuffix(strings.TrimSpace(text), ";")
 		bodies[v.name] = d
 	}
 	// Dependencies between views of the schema.
@@ -697,7 +780,7 @@ func pgViews(ctx context.Context, sess metadataQuerier, src string, views []pgRe
 	}
 	sort.Strings(names)
 	done := map[string]bool{}
-	var out []pgDef
+	var out []pgView
 	for len(out) < len(names) {
 		progressed := false
 		for _, n := range names {

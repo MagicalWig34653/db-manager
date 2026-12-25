@@ -22,6 +22,15 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
   Grund: Die ausgelieferte Weboberfläche prüft v21 streng (`additionalProperties: false`); zusätzliche Felder hätten den
   Export-Dialog blockiert. Regel: Antworten bestehender Pfade nie erweitern, neue Felder bekommen einen neuen Pfad.
 
+- **2026-12-24 – PostgreSQL-Schemakopie vergibt keine zusätzlichen Rechte.** Funktionen und Prozeduren: `EXECUTE` für `PUBLIC` wird entzogen;
+  `SECURITY DEFINER` eines anderen Kontos blockiert den Plan (nicht in `INVOKER` umschreiben: das ändert, mit wessen Rechten fremder Code läuft).
+  Sichten eines anderen Kontos bekommen `security_invoker` (vor PostgreSQL 15 blockiert der Plan). Grund: Die Kopie gehört dem verbundenen Konto;
+  lieber weniger Rechte als in der Quelle. Eigentümer und Rechte der Quelle zu übernehmen wäre ein eigenes Paket.
+
+- **2026-12-25 – Standardrechte des kopierenden Kontos werden in der Schemakopie entzogen, nicht zum Sperrgrund.** Grund: Die Kopie bleibt so
+  nutzbar, ohne dass jemand die Standardrechte der Datenbank ändern muss. Entzogen wird mit festen `REVOKE`-Anweisungen am Ende der
+  Kopiertransaktion; die Prüfung vor dem Commit verwirft die Kopie, falls noch fremde Rechte da sind. Ersetzt die am 24.12. genannte Grenze.
+
 - **2026-12-24 – HIG-Behebung (Karte 530F7261): hier nur der Web-Pin, keine zweite Lösung.**
   Grund: Die Befunde der Prüfung A5D40FF1 liegen in der Weboberfläche und werden in `db-manager-web` behoben (Karte 402986A6, PR 8);
   der Server liefert sie erst mit einem neuen Pin in `web-build.lock.json` aus. Offen bleiben B3 (Reiter am Handy, erst nach

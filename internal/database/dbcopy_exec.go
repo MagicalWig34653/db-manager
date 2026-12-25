@@ -982,6 +982,20 @@ func (d *dcRun) pgVerify(ctx context.Context, pr *core.DBCopyPhaseResult) {
 				}
 			}
 		}
+		// Fail closed: nobody but the owner has rights on the copy, also if the
+		// default privileges changed after the statements were built.
+		extra, err := d.pgNames(ctx, `SELECT 'x' FROM (
+			SELECT nspacl AS acl, nspowner AS owner FROM pg_namespace WHERE nspname = $1
+			UNION ALL SELECT c.relacl, c.relowner FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1
+			UNION ALL SELECT p.proacl, p.proowner FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1
+		) o CROSS JOIN LATERAL aclexplode(o.acl) a WHERE a.grantee <> o.owner LIMIT 1`, st.target)
+		if err != nil {
+			unavailable(err)
+			return
+		}
+		if len(extra) > 0 {
+			d.mismatch("schema", st.target, "still_present")
+		}
 		if st.withData {
 			v.Checksums = true
 			q := &dcQuoter{driver: "postgres"}
