@@ -34,3 +34,8 @@ jobs:
         timeout-minutes: 15
         env:
           ONLY: '^(token-dialog|home-token|connect-dialog|home-connected|server-benutzer|db-(uebersicht|suche|export|sql-stapel|tabelle-anlegen)|sql-error|sql-permission|table-(spalten|indizes|ersetzen)|59-dialog-bulk-delete|loading-(table|users)|error-(table|users)|empty-database)$'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hig-shots
+          path: ~/hig-audit-out
