@@ -120,7 +120,11 @@ bei der Umbenennung `drop_source` und `enable_events`. `content=structure` läss
 * **Schema kopieren:** eine `REPEATABLE READ`-Transaktion mit festem Snapshot. Sequenzen, Tabellen (`LIKE ... INCLUDING ALL`, Standardwerte und
   Eigentum der Sequenzen auf die Kopie umgebogen), Funktionen und Prozeduren (Kopf umgeschrieben), Daten (`OVERRIDING SYSTEM VALUE`),
   Sequenzzähler, Fremdschlüssel, Sichten (Abhängigkeitsreihenfolge) und Trigger. Die Verifikation (Objekte, Zeilenzahlen, Prüfsummen)
-  läuft vor dem Commit; ein Fehler verwirft alles (`rejected`, `atomic=true`). Funktionskörper werden nicht umgeschrieben. Nicht kopiert:
+  läuft vor dem Commit; ein Fehler verwirft alles (`rejected`, `atomic=true`). Funktionskörper werden nicht umgeschrieben.
+  Die Kopie gehört dem verbundenen Konto und soll keine zusätzlichen Rechte vergeben (Grenze: für dieses Konto eingerichtete
+  `ALTER DEFAULT PRIVILEGES` gelten auch für die neuen Objekte und werden nicht entzogen): Allen kopierten Funktionen und Prozeduren wird `EXECUTE` für
+  `PUBLIC` entzogen; eine `SECURITY DEFINER`-Routine eines anderen Kontos blockiert den Plan; Sichten eines anderen Kontos werden mit
+  `security_invoker` angelegt (vor PostgreSQL 15 blockiert der Plan), `security_invoker` und `security_barrier` bleiben erhalten. Nicht kopiert:
   Rechte, Eigentümer, Kommentare an Sichten und Funktionen, Regeln, Sicherheitsrichtlinien, Statistikobjekte. Benutzerdefinierte Typen
   blockieren den Plan. Tritt ein Abbruch vor dem Commit auf, ist das Ergebnis `outcome_unknown` (der Server verwirft die Transaktion, die
   Antwort kann es nicht bestätigen); in der Transaktion bereits ausgeführte Phasen zählen als `not_started`, weil nichts bestehen bleibt.
