@@ -266,7 +266,8 @@ Das Lock pinnt Web-Branch `release/pin-bundle6` auf `3e422ddd71bd32219f062c39add
 
 ## Pin HIG-Behebung (25.12.2026)
 
-Das Lock pinnt Web-Branch `brain/hig-fix-dbmanager` auf `1f9aebcf26dea46bfa8ea54cdb715f68264eecda`
-([db-manager-web PR 8](https://github.com/MagicalWig34653/db-manager-web/pull/8), CI grün). Er behebt die Blocker B1/B2 und
-die schweren Befunde S1–S11 der HIG-Prüfung in der Oberfläche; Verträge, `package-lock.json` und Toolchain sind unverändert.
-B3 (Reiter am Handy) ist nur als Bildvorschlag vorgelegt und nicht gebaut.
+Das Lock pinnt db-manager-web auf `e8c5a658514e97c9b1f60aa998811830b50416ac`
+([PR 13](https://github.com/MagicalWig34653/db-manager-web/pull/13), enthält die PRs 8 bis 12). Damit sind die Blocker
+B1/B2 und die schweren Befunde der HIG-Prüfung in der Oberfläche behoben, einschließlich Fehlerursache aus
+`X-Error-Cause`, Rückmeldung bei abgelehntem Zugangsschlüssel und Spaltenaktionen am Tablet. Verträge,
+`package-lock.json` und Toolchain sind unverändert. Offen: B3 (Reiter am Handy) und das Einklappen langer Hinweise (S4).

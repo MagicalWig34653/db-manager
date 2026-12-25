@@ -49,3 +49,7 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
   brauche es einen neuen Vertragspfad.
 - **2026-12-25 – Begründungen, Hinweise und Warnungen des Servers sind Nutzertexte (S4).** Die Oberfläche zeigt sie wörtlich an;
   `internal/httpapi/plain_wording_test.go` hält Entwicklerbegriffe fern.
+- **2026-12-25 – Web-Pin auf db-manager-web `e8c5a65` (ersetzt die beiden Einträge zu `1f9aebc`).** Grund: Der Stand enthält die
+  PRs 8 bis 13 der Weboberfläche; die Aufnahmen bei 390, 820 und 1280 px stammen genau von diesem Commit.
+- **2026-12-25 – Spaltenaktionen stehen bis 1100 px Fensterbreite neben dem Spaltennamen (vorher bis 600 px).** Grund: Bei
+  820 px waren die Knöpfe am rechten Tabellenrand abgeschnitten.
