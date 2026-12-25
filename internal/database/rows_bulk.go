@@ -104,7 +104,7 @@ func (e *Engine) bulkSession(ctx context.Context, r core.RowsBulkRequest, execut
 	if !ip.Eligible {
 		return plan, result, public("mutation_not_supported", "Tabelle ist für diese Auswahloperation nicht freigegeben.")
 	}
-	plan = core.RowsBulkPlan{Table: d.Table, Action: r.Action, Rows: []core.BulkPlannedRow{}, RowCount: len(r.Rows), Warnings: []string{"Trigger und Kaskaden können weitere Wirkungen haben. ABA wird nicht erkannt; nach unbekanntem Commit nicht automatisch wiederholen."}}
+	plan = core.RowsBulkPlan{Table: d.Table, Action: r.Action, Rows: []core.BulkPlannedRow{}, RowCount: len(r.Rows), Warnings: []string{"Automatische Folgeaktionen der Datenbank (Trigger, Kaskaden) können weitere Daten ändern. Ändert jemand gleichzeitig dieselben Zeilen und stellt sie wieder her, fällt das nicht auf. Bleibt das Ergebnis unklar, prüfe die Daten, bevor du es erneut versuchst."}}
 	seen := map[string]bool{}
 	for _, row := range r.Rows {
 		current, key, err := bulkRead(ctx, s, d, row.Expected)

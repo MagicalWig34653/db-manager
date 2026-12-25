@@ -97,7 +97,7 @@ func safe(ctx context.Context, err error) error {
 	if errors.As(err, &p) {
 		return p
 	}
-	return public("database_error", "Datenbankoperation fehlgeschlagen. Verbindung und SQL prüfen.")
+	return &core.Error{Code: "database_error", Message: "Datenbankoperation fehlgeschlagen. Verbindung und SQL prüfen.", Cause: errorCause(err)}
 }
 func (e *Engine) open(ctx context.Context, c core.Connection) (*sql.DB, func(), error) {
 	return e.openMode(ctx, c, false)

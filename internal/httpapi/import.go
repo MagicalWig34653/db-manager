@@ -55,9 +55,9 @@ func (a *API) registerImport(mux *http.ServeMux) {
 func (a *API) importCapabilities(w http.ResponseWriter, r *http.Request) {
 	_, ok := a.engine.(core.ImportEngine)
 	writeJSON(w, 200, map[string]any{"contract_version": core.ImportContractVersion, "available": ok, "max_file_bytes": core.MaxImportBytes, "max_expanded_bytes": core.MaxImportBytes, "max_request_bytes": ImportUploadLimit, "max_rows": core.MaxImportRows, "max_statements": core.MaxImportStatements, "max_statement_bytes": 1 << 20, "max_timeout_ms": 300000, "max_jobs": 2, "retention_seconds": 300, "formats": []string{"sql", "csv"}, "compression": []string{"none", "gzip"}, "charsets": []string{"utf-8", "iso-8859-1", "windows-1252"}, "confirmation_required": true, "drivers": []map[string]string{
-		{"driver": "sqlite", "sql": "limited", "csv": "limited", "reason": "Verwaltete SQLite-Sandbox; CSV nur vorhandene Basistabellen und portable Typteilmenge."},
-		{"driver": "mysql", "sql": "limited", "csv": "limited", "reason": "Auch MariaDB: DDL mit implizitem Commit; CSV nur InnoDB, keine universelle Rücknahme von Triggern/externen Effekten."},
-		{"driver": "postgres", "sql": "limited", "csv": "limited", "reason": "CSV ohne Partitionen, Vererbung, Regeln oder Fremdtabellen; Sequenzen/externe Effekte nicht rücknehmbar."},
+		{"driver": "sqlite", "sql": "limited", "csv": "limited", "reason": "CSV nur in vorhandene Tabellen und nur mit den üblichen Datentypen."},
+		{"driver": "mysql", "sql": "limited", "csv": "limited", "reason": "Gilt auch für MariaDB: Änderungen an der Struktur lassen sich nicht zurücknehmen. CSV nur in InnoDB-Tabellen. Wirkungen von Triggern oder außerhalb der Datenbank bleiben bestehen."},
+		{"driver": "postgres", "sql": "limited", "csv": "limited", "reason": "CSV nur in einfache Tabellen (ohne Partitionen, Vererbung, Regeln oder Fremdtabellen). Sequenzen und Wirkungen außerhalb der Datenbank lassen sich nicht zurücknehmen."},
 	}})
 }
 
