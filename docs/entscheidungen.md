@@ -27,3 +27,7 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
   der Server liefert sie erst mit einem neuen Pin in `web-build.lock.json` aus. Offen bleiben B3 (Reiter am Handy, erst nach
   Linos Ja zum Bild) und ein Teil von S8: Der Server meldet Passwort-, SQL- und Rechtefehler noch mit demselben Code
   `database_error`; feinere Ursachen brauchen einen neuen Vertragspfad (siehe Eintrag zu `/api/v25/capabilities`).
+
+- **2026-12-25 – Web-Pin auf db-manager-web `1f9aebc` (Stand von PR 8, noch nicht gemergt).**
+  Grund: Der Stand ist in der Web-CI grün und über den PR dauerhaft erreichbar; `build-web.py` holt den vollen Commit, nicht
+  die Branchspitze. Die Befunde der Apple-App (A1–A7) sind höchstens „Mittel“ und gehören nicht in diese Behebung.

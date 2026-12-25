@@ -263,3 +263,10 @@ Das Lock pinnt Web-Branch `release/pin-bundle6` auf `3e422ddd71bd32219f062c39add
 
 - **Precache:** 5 143 647 Bytes (4,91 MiB) ohne `sw.js`, 52 Dateien, davon 4 954 724 Bytes unter `assets/` (42 Chunks). Grenzen `MAX_PRECACHE_BYTES` 8 MiB und `MAX_CHUNKS` 64 eingehalten.
 - Neu eingebettet: CodeMirror-SQL-Editor (W-P16, eigener lazy Chunk) und Config-Store-Oberfläche (W-P20). Details und Prüfungen: [PIN-BUNDLE-6](handoffs/PIN-BUNDLE-6.md).
+
+## Pin HIG-Behebung (25.12.2026)
+
+Das Lock pinnt Web-Branch `brain/hig-fix-dbmanager` auf `1f9aebcf26dea46bfa8ea54cdb715f68264eecda`
+([db-manager-web PR 8](https://github.com/MagicalWig34653/db-manager-web/pull/8), CI grün). Er behebt die Blocker B1/B2 und
+die schweren Befunde S1–S11 der HIG-Prüfung in der Oberfläche; Verträge, `package-lock.json` und Toolchain sind unverändert.
+B3 (Reiter am Handy) ist nur als Bildvorschlag vorgelegt und nicht gebaut.
