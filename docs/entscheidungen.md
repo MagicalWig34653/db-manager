@@ -25,4 +25,8 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-24 – PostgreSQL-Schemakopie vergibt keine zusätzlichen Rechte.** Funktionen und Prozeduren: `EXECUTE` für `PUBLIC` wird entzogen;
   `SECURITY DEFINER` eines anderen Kontos blockiert den Plan (nicht in `INVOKER` umschreiben: das ändert, mit wessen Rechten fremder Code läuft).
   Sichten eines anderen Kontos bekommen `security_invoker` (vor PostgreSQL 15 blockiert der Plan). Grund: Die Kopie gehört dem verbundenen Konto;
-  lieber weniger Rechte als in der Quelle. Grenze: `ALTER DEFAULT PRIVILEGES` des verbundenen Kontos wirken weiter (nur genannt, nicht entzogen). Eigentümer und Rechte der Quelle zu übernehmen wäre ein eigenes Paket.
+  lieber weniger Rechte als in der Quelle. Eigentümer und Rechte der Quelle zu übernehmen wäre ein eigenes Paket.
+
+- **2026-12-25 – Standardrechte des kopierenden Kontos werden in der Schemakopie entzogen, nicht zum Sperrgrund.** Grund: Die Kopie bleibt so
+  nutzbar, ohne dass jemand die Standardrechte der Datenbank ändern muss. Entzogen wird mit festen `REVOKE`-Anweisungen am Ende der
+  Kopiertransaktion; die Prüfung vor dem Commit verwirft die Kopie, falls noch fremde Rechte da sind. Ersetzt die am 24.12. genannte Grenze.

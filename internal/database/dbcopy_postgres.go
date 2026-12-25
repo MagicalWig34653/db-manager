@@ -497,6 +497,26 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 		st.view.Objects = append(st.view.Objects, core.DBCopyObject{Kind: "trigger", Name: t.name, Action: "create"})
 		st.expect["trigger"] = append(st.expect["trigger"], t.table+"\x00"+t.name)
 	}
+	// Default privileges of the connected account apply to everything created
+	// above. They are revoked after the last object, inside the same transaction.
+	grantees, err := pgDefaultGrantees(ctx, sess)
+	if err != nil {
+		return nil, err
+	}
+	if len(grantees) > 0 {
+		from, names := make([]string, len(grantees)), make([]string, len(grantees))
+		for i, g := range grantees {
+			from[i], names[i] = "PUBLIC", "PUBLIC (alle Konten)"
+			if g.Valid {
+				from[i], names[i] = q.id(g.String), g.String
+			}
+		}
+		last := &st.steps[len(st.steps)-1]
+		for _, on := range []string{"SCHEMA ", "ALL TABLES IN SCHEMA ", "ALL SEQUENCES IN SCHEMA ", "ALL ROUTINES IN SCHEMA "} {
+			last.stmts = append(last.stmts, "REVOKE ALL ON "+on+q.id(dst)+" FROM "+strings.Join(from, ", "))
+		}
+		warn("Die Standardrechte (ALTER DEFAULT PRIVILEGES) des verbundenen Kontos würden der Kopie zusätzliche Rechte geben. Sie werden in der Kopie entzogen für: %s.", strings.Join(names, ", "))
+	}
 	if q.err != nil {
 		return nil, invalidCopy("Ein Objektname ist nicht verwendbar.")
 	}
@@ -509,13 +529,31 @@ func buildPostgresSchemaCopy(ctx context.Context, env *opEnv, action string, r c
 	}
 	st.view.Dependencies, st.view.DependenciesTruncated = ext, extTrunc
 	warn("Rechte (ACLs), Eigentümer, Kommentare an Sichten und Funktionen, Statistikobjekte und Berechtigungen auf Sequenzen werden nicht kopiert; Tabellen übernehmen Indizes, Standardwerte, CHECK-Bedingungen, Identitäten und Tabellenkommentare.")
-	warn("Für das verbundene Konto eingerichtete Standardrechte (ALTER DEFAULT PRIVILEGES) gelten auch für die neuen Objekte und sollten vorher geprüft werden.")
 	warn("Die Kopie läuft in einer einzigen Transaktion mit konsistentem Schnappschuss (REPEATABLE READ): ganz oder gar nicht, bei Fehler oder Abbruch bleibt nichts zurück. Große Schemas können lange Sperren auf neuen Objekten und viel Speicher für das WAL benötigen.")
 	warn("Sequenzzähler werden zum Zeitpunkt der Kopie übernommen; die Quelle behält ihre eigenen Zähler. Fremdschlüssel, Trigger und Sichten werden nach den Daten angelegt.")
 	if withData {
 		warn("Daten werden pro Tabelle mit INSERT ... SELECT kopiert und anschließend über Zeilenzahl und Prüfsumme gegen die Quelle verglichen.")
 	}
 	return st, nil
+}
+
+// pgDefaultGrantees lists who the default privileges of the connected account
+// give rights on new objects; a NULL name is PUBLIC. Only entries without a
+// schema can apply: the target schema does not exist yet.
+func pgDefaultGrantees(ctx context.Context, q metadataQuerier) ([]sql.NullString, error) {
+	var out []sql.NullString
+	err := dcRows(ctx, q, `SELECT DISTINCT r.rolname FROM pg_default_acl d CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+		LEFT JOIN pg_roles r ON r.oid = a.grantee
+		WHERE d.defaclnamespace = 0 AND d.defaclobjtype IN ('r','S','f','n') AND a.grantee <> d.defaclrole
+		AND d.defaclrole = (SELECT oid FROM pg_roles WHERE rolname = current_user) ORDER BY r.rolname`, nil, func(r *sql.Rows) error {
+		var name sql.NullString
+		if err := r.Scan(&name); err != nil {
+			return err
+		}
+		out = append(out, name)
+		return nil
+	})
+	return out, err
 }
 
 func max64(a, b int64) int64 {
