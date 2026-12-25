@@ -53,3 +53,7 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
   PRs 8 bis 13 der Weboberfläche; die Aufnahmen bei 390, 820 und 1280 px stammen genau von diesem Commit.
 - **2026-12-25 – Spaltenaktionen stehen bis 1100 px Fensterbreite neben dem Spaltennamen (vorher bis 600 px).** Grund: Bei
   820 px waren die Knöpfe am rechten Tabellenrand abgeschnitten.
+- **2026-12-25 – CI: `push` läuft nur auf `main`, Zweige werden über `pull_request` geprüft; ältere Läufe desselben Workflows und Stands (Ref) werden abgebrochen, auf `main` nicht.**
+  Grund: Jeder Push an einem PR-Zweig startete jeden Workflow doppelt, alte Läufe blieben in der Warteschlange. Folge: Ein Zweig ohne PR
+  hat keine CI, und Tags (`v*`) starten nur noch den Workflow Container-Image. Branchschutz und Skripte im Repository brauchen die
+  Zweig-`push`-Läufe nicht. Auf `main` darf GitHub trotzdem einen noch wartenden Lauf durch den neueren ersetzen.
