@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 const settings = JSON.parse(readFileSync(process.env.DBM_TEST_CONFIG!, 'utf8'));
 declare global { interface Window { cspViolations: string[]; } }
 async function setToken(page: Page, token: string) {
-  await page.getByRole('button', { name: 'Backend-Zugang' }).click();
-  await page.getByLabel('Zugriffstoken').fill(token);
+  await page.getByRole('button', { name: 'Serverzugang' }).click();
+  await page.getByLabel('Zugangsschlüssel').fill(token);
   await page.getByRole('button', { name: 'Übernehmen' }).click();
 }
 async function connect(page: Page, driver: string) {
