@@ -94,6 +94,8 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
+      - name: Fetch modules (some checks run with GOPROXY=off)
+        run: go mod download
       - name: Contract and live checks
         env:
           AREA: ${{ matrix.area }}

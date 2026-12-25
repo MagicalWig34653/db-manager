@@ -75,6 +75,12 @@ class Selection(unittest.TestCase):
             for command in commands:
                 self.assertTrue((ROOT / command[0]).is_file(), f'{area}: {command[0]}')
 
+    def test_live_job_fetches_modules_first(self):
+        """Some area scripts run `go test` with GOPROXY=off and need a filled module cache."""
+        workflow = (ROOT / '.github/workflows/tests.yml').read_text()
+        live = workflow[workflow.index('\n  live:'):workflow.index('\n  web:')]
+        self.assertIn('go mod download', live)
+
     def test_workflow_runs_every_area_and_job(self):
         workflow = (ROOT / '.github/workflows/tests.yml').read_text()
         self.assertIn('name: test-scope (${{', workflow)
