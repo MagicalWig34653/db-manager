@@ -46,7 +46,7 @@ gemäß QA-Abstimmung nicht. Enge unabhängige Prüfung des Folgecommits bleibt 
   [Swarm-Stack](../../deploy/swarm/stack.yaml), [Betriebsanleitung](../BETRIEB.md),
   [Tokenwerkzeug](../../scripts/create-dev-token.py) und
   [Deploymentprüfung](../../scripts/test-deployment.py).
-- [Backend-CI](../../.github/workflows/backend.yml) für Go und tatsächlichen
+- Backend-CI (seit 25.12.2026 Teil von `tests.yml`) für Go und tatsächlichen
   Compose-/isolierten Swarm-Test, [Lizenzinventar](../LIZENZEN.md).
 
 Vertragskandidat SHA-256:
