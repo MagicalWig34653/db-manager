@@ -157,6 +157,7 @@ func TestLiveDBCopy(t *testing.T) {
 				t.Run("schema", func(t *testing.T) { dcPostgresSchema(&dcHarness{t: t, e: e, c: c}) })
 				t.Run("database", func(t *testing.T) { dcPostgresDatabase(&dcHarness{t: t, e: e, c: c}) })
 				t.Run("rights", func(t *testing.T) { dcPostgresRights(&dcHarness{t: t, e: e, c: c}) })
+				t.Run("default-privileges", func(t *testing.T) { dcPostgresDefaultPrivileges(&dcHarness{t: t, e: e, c: c}) })
 			}
 			_ = h
 		})
@@ -1209,9 +1210,6 @@ func dcPostgresRights(h *dcHarness) {
 	if !warned {
 		t.Fatalf("plan does not say that EXECUTE is revoked: %v", p.Warnings)
 	}
-	if !strings.Contains(strings.Join(p.Warnings, " "), "ALTER DEFAULT PRIVILEGES") {
-		t.Fatalf("plan does not name the limit of the revoke: %v", p.Warnings)
-	}
 
 	// SECURITY DEFINER of a weaker role would run with the rights of the copier: refused.
 	h.exec("CREATE SCHEMA rg_foreign")
@@ -1242,9 +1240,6 @@ func dcPostgresRights(h *dcHarness) {
 	h.exec("CREATE VIEW rg_views.plain AS SELECT v FROM rg_secret.t")
 	p, res = h.run(core.OpDatabaseCopy, req("rg_views"))
 	h.completed(res)
-	if !strings.Contains(strings.Join(p.Warnings, " "), "ALTER DEFAULT PRIVILEGES") {
-		t.Fatalf("a schema without routines does not name the default privileges: %v", p.Warnings)
-	}
 	h.exec("GRANT USAGE ON SCHEMA rg_views_to TO rg_reader")
 	h.exec("GRANT SELECT ON ALL TABLES IN SCHEMA rg_views_to TO rg_reader")
 	reader := h.c
@@ -1268,5 +1263,84 @@ func dcPostgresRights(h *dcHarness) {
 	}
 	if o := options("plain"); o != "" {
 		t.Fatalf("own view changed: %q", o)
+	}
+}
+
+// dcPostgresDefaultPrivileges: ALTER DEFAULT PRIVILEGES of the copying account
+// must not give the copy rights the source does not have.
+func dcPostgresDefaultPrivileges(h *dcHarness) {
+	t := h.t
+	reset := func() {
+		h.exec("DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dp_Reader') THEN " +
+			`ALTER DEFAULT PRIVILEGES REVOKE ALL ON TABLES FROM "dp_Reader", PUBLIC; ` +
+			`ALTER DEFAULT PRIVILEGES REVOKE ALL ON SEQUENCES FROM "dp_Reader"; ` +
+			`ALTER DEFAULT PRIVILEGES REVOKE ALL ON FUNCTIONS FROM "dp_Reader"; ` +
+			`ALTER DEFAULT PRIVILEGES REVOKE ALL ON SCHEMAS FROM "dp_Reader"; END IF; END $$`)
+		for _, n := range []string{"dp_src", "dp_full", "dp_struct", "dp_late"} {
+			h.exec("DROP SCHEMA IF EXISTS " + n + " CASCADE")
+		}
+		h.exec(`DROP ROLE IF EXISTS "dp_Reader"`)
+	}
+	reset()
+	defer reset()
+	h.exec(`CREATE ROLE "dp_Reader"`)
+	// The source exists before the default privileges, so only its owner has rights.
+	h.exec("CREATE SCHEMA dp_src")
+	h.exec("CREATE SEQUENCE dp_src.numbers")
+	h.exec("CREATE TABLE dp_src.orders (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, nr serial, item text)")
+	h.exec("INSERT INTO dp_src.orders (item) VALUES ('chair'), ('desk')")
+	h.exec("CREATE VIEW dp_src.items AS SELECT item FROM dp_src.orders")
+	h.exec("CREATE FUNCTION dp_src.twice(x integer) RETURNS integer LANGUAGE sql AS 'SELECT x * 2'")
+	h.exec("REVOKE EXECUTE ON FUNCTION dp_src.twice(integer) FROM PUBLIC")
+	h.exec(`ALTER DEFAULT PRIVILEGES GRANT SELECT, INSERT ON TABLES TO "dp_Reader"`)
+	h.exec("ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO PUBLIC")
+	h.exec(`ALTER DEFAULT PRIVILEGES GRANT USAGE ON SEQUENCES TO "dp_Reader"`)
+	h.exec(`ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO "dp_Reader"`)
+	h.exec(`ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO "dp_Reader"`)
+
+	// Every right of anyone but the owner on the schema and its objects.
+	rights := func(schema string) string {
+		return h.text(`SELECT COALESCE(string_agg(x.obj || ':' || COALESCE(r.rolname, 'PUBLIC') || ':' || a.privilege_type, ', ' ORDER BY 1), '') FROM (
+			SELECT 'schema' AS obj, nspacl AS acl, nspowner AS owner FROM pg_namespace WHERE nspname = ` + sqlText(schema) + `
+			UNION ALL SELECT relname, relacl, relowner FROM pg_class WHERE relnamespace = to_regnamespace(` + sqlText(schema) + `)
+			UNION ALL SELECT proname, proacl, proowner FROM pg_proc WHERE pronamespace = to_regnamespace(` + sqlText(schema) + `)
+		) x CROSS JOIN LATERAL aclexplode(x.acl) a LEFT JOIN pg_roles r ON r.oid = a.grantee WHERE a.grantee <> x.owner`)
+	}
+	if got := rights("dp_src"); got != "" {
+		t.Fatalf("the source must have owner rights only: %s", got)
+	}
+	for _, c := range []struct{ target, content string }{{"dp_full", "structure_and_data"}, {"dp_struct", "structure"}} {
+		r := h.req("dp_src", c.target)
+		r.Scope, r.Content = sp("schema"), sp(c.content)
+		p, res := h.run(core.OpDatabaseCopy, r)
+		h.completed(res)
+		if got := rights(c.target); got != "" {
+			t.Fatalf("%s has rights the source does not have: %s", c.target, got)
+		}
+		warnings := strings.Join(p.Warnings, " ")
+		if !strings.Contains(warnings, "dp_Reader") || !strings.Contains(warnings, "PUBLIC") {
+			t.Fatalf("plan does not name whose rights are revoked: %v", p.Warnings)
+		}
+	}
+
+	// Default privileges added after the preview: the copy is discarded, never committed with them.
+	h.exec("ALTER DEFAULT PRIVILEGES REVOKE ALL ON TABLES FROM PUBLIC")
+	h.exec(`ALTER DEFAULT PRIVILEGES REVOKE ALL ON TABLES FROM "dp_Reader"`)
+	h.exec(`ALTER DEFAULT PRIVILEGES REVOKE ALL ON SEQUENCES FROM "dp_Reader"`)
+	h.exec(`ALTER DEFAULT PRIVILEGES REVOKE ALL ON FUNCTIONS FROM "dp_Reader"`)
+	h.exec(`ALTER DEFAULT PRIVILEGES REVOKE ALL ON SCHEMAS FROM "dp_Reader"`)
+	added := false
+	h.hooks(&dbCopyHooks{beforeStep: func(string, string, string) {
+		if !added {
+			added = true
+			h.exec(`ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO "dp_Reader"`)
+		}
+	}})
+	defer h.hooks(nil)
+	r := h.req("dp_src", "dp_late")
+	r.Scope = sp("schema")
+	_, res := h.run(core.OpDatabaseCopy, r)
+	if res.Outcome != "rejected" || res.Reason != "verification_failed" || h.schemaExists("dp_late") {
+		t.Fatalf("copy with late default privileges was not discarded: %#v", res)
 	}
 }
