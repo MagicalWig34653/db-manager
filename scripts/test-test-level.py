@@ -21,9 +21,9 @@ class Selection(unittest.TestCase):
             self.assertEqual(self.level(*paths)['areas'], [])
 
     def test_small_change_runs_only_its_area(self):
-        got = self.level('internal/database/overview_sqlite.go', 'internal/httpapi/overview_test.go', 'docs/STATUS.md')
+        got = self.level('internal/httpapi/overview.go', 'internal/database/overview_test.go', 'docs/STATUS.md')
         self.assertEqual((got['level'], got['areas'], got['site']), ('small', ['overview'], False))
-        self.assertEqual(self.level('internal/core/table.go')['areas'], ['table'])
+        self.assertEqual(self.level('internal/core/monitor.go')['areas'], ['monitor'])
         self.assertEqual(self.level('internal/database/export_rows.go')['areas'], ['export', 'extended-export'])
 
     def test_browser_tests_and_site_are_small(self):
@@ -63,8 +63,23 @@ class Selection(unittest.TestCase):
             self.assertEqual(got['areas'], sorted(tl.AREAS), why)
             self.assertTrue(got['site'], why)
 
+    def test_code_that_other_areas_use_is_shared_and_full(self):
+        for path, user in {
+            'internal/database/table_metadata.go': 'mutation.go, accounts_plan.go use quoteIdentifier',
+            'internal/database/table_browse.go': 'mutation.go uses filterValue',
+            'internal/database/insert.go': 'rows_bulk.go uses insertPlan',
+            'internal/database/create_plan.go': 'accounts_plan.go and columns_plan.go build SQL with it',
+            'internal/database/overview_sqlite.go': 'programs.go uses sqliteSchemaOK',
+            'internal/core/table.go': 'mutation and many others use TableRef',
+        }.items():
+            self.assertEqual(self.level(path)['level'], 'full', f'{path}: {user}')
+
+    def test_a_deleted_or_renamed_source_file_is_full(self):
+        self.assertEqual(self.level('internal/database/monitor_gone.go')['level'], 'full')
+        self.assertEqual(self.level('internal/database/overview_live_gone.go')['level'], 'full')
+
     def test_one_risky_file_makes_the_whole_change_full(self):
-        self.assertEqual(self.level('internal/database/overview.go', 'README.md', 'go.sum')['level'], 'full')
+        self.assertEqual(self.level('internal/httpapi/overview.go', 'README.md', 'go.sum')['level'], 'full')
 
     def test_forced_and_unreadable_changes_are_full(self):
         self.assertEqual(self.level('README.md', force=True)['level'], 'full')

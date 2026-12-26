@@ -16,6 +16,9 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
 
 JOBS = ('level', 'docs', 'go', 'live', 'web', 'deploy', 'site', 'image')
 
@@ -69,6 +72,47 @@ STEMS = [
 _GO = re.compile(r'internal/(?:core|database|httpapi)/([a-z0-9_]+)\.go')
 
 
+_NOISE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|`[^`]*`', re.S)
+_DECLARATION = re.compile(r'^(?:func (?:\([^)]*\) )?|type |const |var )([A-Za-z_]\w*)', re.M)
+_BLOCK = re.compile(r'^(?:const|var|type) \(\n(.*?)^\)', re.M | re.S)
+
+
+def _code(path):
+    return _NOISE.sub('""', path.read_text())
+
+
+def _area_of(path):
+    match = _GO.fullmatch(path)
+    for pattern, areas in STEMS:
+        if match and pattern.fullmatch(match[1]):
+            return areas
+    return []
+
+
+def used_elsewhere(path, areas):
+    """True when production code outside `areas` uses a name declared in `path`: then it is shared code.
+    Matches by name, so a coincidence errs towards full. A missing file (deleted, renamed) counts as shared."""
+    source = ROOT / path
+    if not source.is_file():
+        return True
+    code = _code(source)
+    names = set(_DECLARATION.findall(code))
+    for block in _BLOCK.findall(code):
+        names |= set(re.findall(r'^\t([A-Za-z_]\w*)', block, re.M))
+    names = {n for n in names if not n.startswith('register')}      # route wiring in httpapi/features.go
+    if not names:
+        return False
+    wanted = re.compile(r'\b(?:' + '|'.join(sorted(names)) + r')\b')
+    for folder in ('cmd', 'internal'):
+        for other in (ROOT / folder).rglob('*.go'):
+            name = other.relative_to(ROOT).as_posix()
+            if name == path or name.endswith('_test.go') or set(_area_of(name)) & set(areas):
+                continue
+            if wanted.search(_code(other)):
+                return True
+    return False
+
+
 def is_docs(path):
     if path.startswith(('internal/', 'site/', 'tests/', '.github/')):
         return False
@@ -84,11 +128,12 @@ def _small_areas(path):
         return None if dependency else ([], True)
     if re.fullmatch(r'tests/web-runtime/[a-z-]+\.spec\.ts', path):
         return [], False
-    match = _GO.fullmatch(path)
-    for pattern, areas in STEMS:
-        if match and pattern.fullmatch(match[1]):
-            return areas, False
-    return None
+    areas = _area_of(path)
+    if not areas or (not path.endswith('_test.go') and used_elsewhere(path, areas)):
+        return None
+    if path.endswith('_test.go') and not (ROOT / path).is_file():
+        return None
+    return areas, False
 
 
 def select(paths, force=False):

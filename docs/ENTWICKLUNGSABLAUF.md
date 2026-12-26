@@ -42,7 +42,7 @@ Ein Workflow (`.github/workflows/tests.yml`), Auswahl in `scripts/test_level.py`
 | Stufe | Wann | Was läuft |
 |---|---|---|
 | docs | nur `docs/` und `*.md` | Links, private Pfade, Zugangsdaten |
-| small | nur lesende Bereiche, Einfügen, Tabellenanlage, Browser-Tests, Site | alle Go-Tests, Web-Pfad, Image-Build und die Live-Prüfungen der geänderten Bereiche |
+| small | nur lesende Bereiche, Einfügen, Tabellenanlage (nur Dateien, die kein anderer Bereich mitbenutzt), Browser-Tests, Site | alle Go-Tests, Web-Pfad, Image-Build und die Live-Prüfungen der geänderten Bereiche |
 | full | alles andere (Anmeldung, Rechte, Secrets, Migrationen, Löschen, Deploy, CI, Abhängigkeiten, gemeinsamer Kern, Unbekanntes), nachts, Tags | alles |
 
 - Label `full-tests` am Pull Request erzwingt full; herunterstufen geht nicht.
