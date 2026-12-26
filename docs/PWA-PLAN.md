@@ -323,7 +323,7 @@ startet, sobald seine Abhängigkeiten abgenommen sind (Abschnitt 4.3).
   (nur lesen, kopierbar).
 - Dateibesitz Backend: `internal/core/overview.go`, `internal/database/overview*.go`, `internal/httpapi/overview.go`,
   `contracts/api-v0.7.0.json`, `contracts/OVERVIEW-API.md`, `scripts/check-overview-contract.py`, `scripts/test-overview.py`,
-  `.github/workflows/overview.yml`.
+  Bereich `overview` in `scripts/test_level.py`.
 - Abhängigkeit: W-P01 (Backend), W-P02 (Web), W-P04 (Pin).
 - Abnahme: je Treiber (SQ, MY, MA, PG) gegen Direktabfrage; Schätzwert vs. exakt unterscheidbar (OBJ-006); Datenbankwechsel in
   PostgreSQL/MySQL ohne neue Zugangsdatenübernahme in URLs; leere Datenbank; sehr viele Objekte (Limit, Paging); View vs.
@@ -842,7 +842,7 @@ keine Geheimnisse, keine Hostpfade. Identifier nur aus Katalogtreffern/validiert
 (sqlite/mysql/postgres, MariaDB als mysql mit Variante) explizit.
 Dateien: internal/core/overview.go, internal/database/overview*.go (je Dialekt eigene Datei), internal/httpapi/overview.go, Registrierung über
 features.go (nur eigener Eintrag), contracts/api-v0.7.0.json, contracts/OVERVIEW-API.md, contracts/fixtures/overview/**,
-scripts/check-overview-contract.py (Muster der bestehenden Wächter), scripts/test-overview.py (dbfix), .github/workflows/overview.yml,
+scripts/check-overview-contract.py (Muster der bestehenden Wächter), scripts/test-overview.py (dbfix), Bereich `overview` in scripts/test_level.py,
 docs/handoffs/W-P06-backend.md. Vertragsindex contracts/README.md ändert der Lead.
 Abnahme: go test -race -count=1 ./... und go vet ./...; python3 scripts/check-overview-contract.py; python3 scripts/test-overview.py gegen
 MySQL 8.4, MariaDB 12.3, PostgreSQL 18.6 (TLS verify-full) und SQLite; Ergebnisse gegen Direktabfrage verglichen; leere DB, viele Objekte

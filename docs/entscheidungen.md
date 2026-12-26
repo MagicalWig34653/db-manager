@@ -44,3 +44,9 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-25 – Web-Pin auf db-manager-web `d58394d` (Karte 402986A6).** Grund: Der gemergte HIG-Stand (Alltagssprache,
   Spaltenreihenfolge an Tablet und Rechner) soll ausgeliefert werden. Die Anpassungen der Web-Runtime-Tests stammen aus PR 19
   (Karte 530F7261). Deren Server-Änderungen sind hier nicht enthalten.
+
+- **2026-12-26 – Mitbenutzter Code ist immer `full`; die Auswahl prüft das selbst statt über eine Handliste.**
+  Grund: `table_metadata.go`, `table_browse.go` und `insert.go` galten als `small`, obwohl Löschen und Rechteverwaltung ihre
+  Funktionen benutzen (Abnahme zu DCDF05FC). `scripts/test_level.py` sucht die Namen einer Datei im übrigen Go-Code; gleiche
+  Namen ohne Zusammenhang führen vorsichtshalber zu `full`. Testdateien bleiben davon ausgenommen (alle Go-Tests laufen ohnehin).
+
