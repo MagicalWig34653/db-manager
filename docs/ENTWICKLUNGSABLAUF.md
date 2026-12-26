@@ -49,3 +49,4 @@ Ein Workflow (`.github/workflows/tests.yml`), Auswahl in `scripts/test_level.py`
 - `:latest` entsteht nur aus einem grünen full-Lauf auf `main`; bei small gibt es nur `sha-…`.
 - Nachtlauf (`nightly.yml`): startet full, wenn `main` noch keinen grünen full-Lauf hat.
 - Release: nur ein Commit mit grünem `test-scope (full)`.
+- Zeiten am 25./26.12.2026: vorher rund 229 Job-Minuten je Pull Request (29 Workflows); voller Lauf jetzt 32 Jobs, längster rund 12 min.
