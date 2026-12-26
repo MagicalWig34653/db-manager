@@ -34,3 +34,18 @@ In `docs/**/*.md` keine privaten Pfade oder Build-Marker wörtlich schreiben (Li
 und `scripts/check-docs.py`: macOS-/Runner-Home-Pfade, temporäre Ordner, Capture-Konfigurationsvariable),
 sondern umschreiben (z. B. „Home-Pfade“). Anker-Links nur ASCII und auf vorhandene Überschriften: Der Site-Slug
 entfernt Umlaute ohne Ersatz („Parität“ wird `paritat`, nicht `paritaet`).
+
+## Testumfang der CI (drei Stufen)
+
+Ein Workflow (`.github/workflows/tests.yml`), Auswahl in `scripts/test_level.py`, Urteil im Sammel-Job `test-scope (docs|small|full)`.
+
+| Stufe | Wann | Was läuft |
+|---|---|---|
+| docs | nur `docs/` und `*.md` | Links, private Pfade, Zugangsdaten |
+| small | nur lesende Bereiche, Einfügen, Tabellenanlage, Browser-Tests, Site | alle Go-Tests, Web-Pfad, Image-Build und die Live-Prüfungen der geänderten Bereiche |
+| full | alles andere (Anmeldung, Rechte, Secrets, Migrationen, Löschen, Deploy, CI, Abhängigkeiten, gemeinsamer Kern, Unbekanntes), nachts, Tags | alles |
+
+- Label `full-tests` am Pull Request erzwingt full; herunterstufen geht nicht.
+- `:latest` entsteht nur aus einem grünen full-Lauf auf `main`; bei small gibt es nur `sha-…`.
+- Nachtlauf (`nightly.yml`): startet full, wenn `main` noch keinen grünen full-Lauf hat.
+- Release: nur ein Commit mit grünem `test-scope (full)`.

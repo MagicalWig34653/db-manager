@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Build and test the documentation site
+description: Locked build, link check and browser tests of the MkDocs site.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      with:
+        python-version: '3.13.14'
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: '26.12.1'
+    - name: Install locked build dependencies
+      shell: bash
+      run: |
+        python -m venv site/.venv
+        site/.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r site/requirements.lock
+        npm ci --prefix site --ignore-scripts --no-audit --no-fund
+    - name: Build canonical documentation and check every local link
+      shell: bash
+      run: |
+        site/.venv/bin/python site/check-dependencies.py
+        site/.venv/bin/python site/tests/build_sources.py
+        site/.venv/bin/python site/build.py
+        site/.venv/bin/python site/check.py
+    - name: Browser, responsive layout and accessibility
+      working-directory: site
+      shell: bash
+      run: |
+        npx playwright install --with-deps chromium
+        npm test

@@ -36,6 +36,11 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
   hat keine CI, und Tags (`v*`) starten nur noch den Workflow Container-Image. Branchschutz und Skripte im Repository brauchen die
   Zweig-`push`-Läufe nicht. Auf `main` darf GitHub trotzdem einen noch wartenden Lauf durch den neueren ersetzen.
 
+- **2026-12-25 – Ein CI-Workflow mit drei Stufen statt 29 Workflows je Pull Request (`scripts/test_level.py`).**
+  Grund: Vorgabe von Lino („nicht bei jedem Kleinkram alles testen“). Vorher rund 229 Job-Minuten je Pull Request, weil jeder
+  Bereich `go test -race ./...` wiederholte; jetzt laufen die Go-Tests einmal. `small` gibt es nur für Bereiche ohne Ändern
+  oder Löschen bestehender Daten; unbekannte Dateien sind `full`. `:latest` kommt nur noch aus grünen full-Läufen.
+
 - **2026-12-25 – Web-Pin auf db-manager-web `d58394d` (Karte 402986A6).** Grund: Der gemergte HIG-Stand (Alltagssprache,
   Spaltenreihenfolge an Tablet und Rechner) soll ausgeliefert werden. Die Anpassungen der Web-Runtime-Tests stammen aus PR 19
   (Karte 530F7261). Deren Server-Änderungen sind hier nicht enthalten.
