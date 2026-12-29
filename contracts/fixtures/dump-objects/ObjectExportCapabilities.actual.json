@@ -24,7 +24,7 @@
         "views",
         "triggers"
       ],
-      "reason": "Exklusive lokale Transaktion; Viewmaterialisierung ohne Typaffinität. Objekte: Sichten und Trigger aus dem Katalogtext, keine Routinen oder Events.",
+      "reason": "Die Datei wird während des Exports gesperrt gelesen. Sichten werden als Tabellen ohne feste Spaltentypen ausgegeben. Als Objekte gehen Sichten und Trigger mit, keine Routinen oder Events.",
       "state": "limited",
       "views_as_tables": true
     },
@@ -54,7 +54,7 @@
         "triggers",
         "events"
       ],
-      "reason": "Tabellen nur InnoDB; Views nur lesender Best-Effort ohne Garantie über zugrunde liegende Engines. Objekte aus SHOW CREATE ohne Snapshotzusage; DEFINER standardmäßig weggelassen, Wiederherstellung von Sichten nur in gleichnamiger Datenbank.",
+      "reason": "Tabellen nur mit InnoDB. Bei Sichten und Objekten ist nicht sicher, dass alles denselben Stand hat. Der Ersteller (DEFINER) wird normalerweise weggelassen; Sichten lassen sich nur in eine Datenbank mit gleichem Namen zurückspielen.",
       "state": "limited",
       "views_as_tables": true
     },
@@ -78,7 +78,7 @@
         "routines",
         "triggers"
       ],
-      "reason": "Viewmaterialisierung nur feste Typteilmenge; externe Viewquellen nur Best-Effort. Objekte (Sichten, Funktionen, Prozeduren, Trigger) aus dem Katalog im Snapshot; keine Eigentümer, Rechte, Sequenzen, Typen, Regeln, Aggregate oder Events.",
+      "reason": "Sichten gehen nur mit üblichen Spaltentypen; bei Quellen außerhalb der Datenbank ist der Stand nicht gesichert. Sichten, Funktionen, Prozeduren und Trigger gehen mit; Eigentümer, Rechte, Sequenzen, Typen, Regeln, Aggregate und Events fehlen.",
       "state": "limited",
       "views_as_tables": true
     }

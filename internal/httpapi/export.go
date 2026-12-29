@@ -25,9 +25,9 @@ func (a *API) exportCapabilities(w http.ResponseWriter, r *http.Request) {
 		"contract_version": core.ExportContractVersion, "available": available,
 		"formats": []string{"sql", "csv", "excel-csv", "json"}, "charsets": []string{"utf-8", "utf-8-bom"},
 		"drivers": []map[string]any{
-			{"driver": "sqlite", "snapshot": "exclusive_local_transaction", "sql_server": false, "state": "limited", "reason": "ADR-0004: exklusiv, lokal, eine Verbindung; keine WAL-/HA-Zusage."},
-			{"driver": "mysql", "snapshot": "repeatable_read_innodb_only", "sql_server": true, "state": "limited", "reason": "Nur InnoDB; kein Snapshot über mehrere Datenbanken."},
-			{"driver": "postgres", "snapshot": "repeatable_read", "sql_server": false, "state": "limited", "reason": "DDL aus Katalog rekonstruiert; keine vollständige Sicherung oder SQL-Serverexport."},
+			{"driver": "sqlite", "snapshot": "exclusive_local_transaction", "sql_server": false, "state": "limited", "reason": "Nur eine lokale Verbindung, die während des Exports gesperrt ist."},
+			{"driver": "mysql", "snapshot": "repeatable_read_innodb_only", "sql_server": true, "state": "limited", "reason": "Nur InnoDB-Tabellen. Über mehrere Datenbanken ist der Stand nicht einheitlich."},
+			{"driver": "postgres", "snapshot": "repeatable_read", "sql_server": false, "state": "limited", "reason": "Die Tabellenstruktur wird nachgebildet. Das ersetzt keine vollständige Sicherung."},
 		},
 		"default_max_bytes": core.ExportDefaultBytes, "max_bytes": core.ExportMaxBytes,
 		"default_max_rows": core.ExportDefaultRows, "max_rows": core.ExportMaxRows,
