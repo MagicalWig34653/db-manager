@@ -275,3 +275,9 @@ Das Lock pinnt db-manager-web `main` auf `f4a038e5ef3cc5559bba5f6c9719ce0eba765c
 Reiterzeilen an Handy und Tablet, eingeklappter Hinweis im SQL-Stapel, Spaltenaktionen neben dem Namen am Tablet, umbrechende
 Dialogknöpfe. Verträge, npm-Lockfile und Werkzeugversionen sind unverändert. `tests/web-runtime/compact.spec.ts` prüft die Menüs
 und den Hinweis in der eingebetteten Oberfläche.
+
+## Pin auf die Korrekturen für kleine Fenster (29.12.2026)
+
+Das Lock pinnt db-manager-web `main` auf `797600d04b32aa10df8257ebb56fef959d395320` (Web-PR 17): Datenbanksysteme im Verbinden-Dialog untereinander,
+Hinweis „Weitere Einträge“ im abgeschnittenen Auswahlmenü, in Suche, Ersetzen und Spalten Alltagssprache mit eingeklappten
+Grenzen. Verträge, npm-Lockfile und Werkzeugversionen sind unverändert.
