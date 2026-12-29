@@ -52,3 +52,4 @@ Keine vollständige native/MySQL-/MariaDB-Browserfreigabe aus diesen zwei Engine
 
 `compact.spec.ts` prüft in der eingebetteten Oberfläche (SQLite) Handy, Tablet und Rechner: zwei Auswahlmenüs statt der
 Reiterzeilen auf kleinen Geräten, unveränderte Reiter am Rechner, eingeklappter SQL-Stapel-Hinweis.
+Am Handy prüft es außerdem, dass ein Tippfehler und eine unbekannte Tabelle ihre Ursache nennen (`X-Error-Cause`).

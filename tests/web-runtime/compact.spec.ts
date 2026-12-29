@@ -43,3 +43,22 @@ for (const [device, width, height] of [['phone', 390, 844], ['tablet', 820, 1180
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test('phone: a failed statement names its cause', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Serverzugang' }).click();
+  await page.getByLabel('Zugangsschlüssel').fill(settings.token);
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Verbindung hinzufügen', exact: true }).click();
+  await page.getByLabel('Datenbank', { exact: true }).fill('browser_fixture');
+  await page.getByRole('button', { name: 'Verbinden', exact: true }).click();
+  for (const [sql, cause] of [
+    ['SELEC * FROM f4_rows', 'Die Datenbank versteht die Anweisung nicht.'],
+    ['SELECT * FROM does_not_exist', 'Eine Datenbank, Tabelle oder Spalte mit diesem Namen gibt es nicht.'],
+  ]) {
+    await page.getByRole('textbox', { name: 'SQL-Abfrage', exact: true }).fill(sql);
+    await page.getByRole('button', { name: 'Abfrage ausführen' }).click();
+    await expect(page.getByRole('main').getByText(cause)).toBeVisible();
+  }
+});
