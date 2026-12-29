@@ -194,3 +194,9 @@ Ausführungsweg verwendet diesen HTTP-Dienst nicht.
 Clients kopieren die exakte Spezifikation mit SHA-256 und Herkunftscommit ins eigene
 Repo; saubere Checkouts brauchen kein Geschwisterrepo. Kompatibilitätsänderungen
 erhalten eine neue Vertragsversion. Gleiche Wertfälle in Go und Swift prüfen.
+
+## Ursache fehlgeschlagener Anweisungen
+
+Eine `422`-Antwort mit `database_error` trägt den Header `X-Error-Cause`, wenn der Server die Ursache erkennt:
+`login`, `permission`, `syntax` oder `unknown_name`. Der Fehlerkörper bleibt unverändert; die Meldung des
+Datenbankservers wird nicht weitergegeben. Ohne erkannte Ursache fehlt der Header.
