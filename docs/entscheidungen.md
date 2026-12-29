@@ -63,3 +63,6 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
 - **2026-12-29 – Die beiden Server-Entscheidungen vom 25.12. (S4, S8) kommen ohne den Rest von PR 19 nach `main`.**
   Grund: Die Abnahme zu f-d4ca665c fand, dass `main` bei SQL-Fehlern keine Ursache nennt; die ausgelieferte Oberfläche wertet
   `X-Error-Cause` schon aus. Übernommen ist genau Commit `d0df032` aus PR 19; Pin und Assets bleiben wie auf `main`.
+
+- **2026-12-29 – Web-Pin auf db-manager-web `797600d` (Karte 402986A6).** Grund: Die Abnahme zu f-d4ca665c verlangte ganze
+  Wörter im Verbinden-Dialog, einen sichtbaren Hinweis im abgeschnittenen Menü und verständliche Texte in Suche und Spalten.
