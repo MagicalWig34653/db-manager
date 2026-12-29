@@ -268,3 +268,10 @@ Das Lock pinnt Web-Branch `release/pin-bundle6` auf `3e422ddd71bd32219f062c39add
 
 Das Lock pinnt db-manager-web `main` auf `d58394dce2132679ea8f5d3b4744acdd1a19e389` (Web-PR 12 samt PR 8 bis 11).
 Die Vertragsdateien, das npm-Lockfile und die Werkzeugversionen sind unverändert.
+
+## Pin auf die Menüs am Handy und Tablet (29.12.2026)
+
+Das Lock pinnt db-manager-web `main` auf `f4a038e5ef3cc5559bba5f6c9719ce0eba765ca1` (Web-PR 13 bis 16): zwei Auswahlmenüs statt der
+Reiterzeilen an Handy und Tablet, eingeklappter Hinweis im SQL-Stapel, Spaltenaktionen neben dem Namen am Tablet, umbrechende
+Dialogknöpfe. Verträge, npm-Lockfile und Werkzeugversionen sind unverändert. `tests/web-runtime/compact.spec.ts` prüft die Menüs
+und den Hinweis in der eingebetteten Oberfläche.

@@ -50,3 +50,7 @@ Kurze Einträge (Datum, Entscheidung, Grund). Ausführliche ADRs stehen in [deci
   Funktionen benutzen (Abnahme zu DCDF05FC). `scripts/test_level.py` sucht die Namen einer Datei im übrigen Go-Code; gleiche
   Namen ohne Zusammenhang führen vorsichtshalber zu `full`. Testdateien bleiben davon ausgenommen (alle Go-Tests laufen ohnehin).
 
+
+- **2026-12-29 – Web-Pin auf db-manager-web `f4a038e` (Karte 402986A6).** Grund: Der bisherige Stand `d58394d` enthielt die am 25.12.
+  gewählten zwei Menüs und den eingeklappten SQL-Stapel-Hinweis noch nicht. PR 19 pinnt einen älteren Stand (`1f9aebc`) und darf den
+  Pin beim Nachziehen nicht zurücksetzen.
