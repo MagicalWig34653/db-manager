@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Three test levels (docs/ENTWICKLUNGSABLAUF.md): scripts/test_level.py picks docs, small or full from the changed
+# files; the job `test-scope (<level>)` is the single verdict. Label `full-tests` forces full.
+name: Tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  level:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      level: ${{ steps.select.outputs.level }}
+      areas: ${{ steps.select.outputs.areas }}
+      site: ${{ steps.select.outputs.site }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'push' && 0 || 2 }}
+      - name: Test the selection
+        run: python3 scripts/test-test-level.py
+      - name: Select the test level
+        id: select
+        run: python3 scripts/test_level.py select
+
+  docs:
+    needs: level
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check links, private paths and credentials
+        run: |
+          python3 scripts/check-docs.py
+          python3 scripts/check-swift-spike-notices.py
+
+  go:
+    needs: level
+    if: needs.level.outputs.level != 'docs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [database, rest]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Test the database package
+        if: matrix.part == 'database'
+        run: go test -race -count=1 ./internal/database
+      - name: Format, test everything else, vet and build
+        if: matrix.part == 'rest'
+        run: |
+          test -z "$(gofmt -l cmd internal)"
+          go list ./... | grep -v '/internal/database$' | xargs go test -race -count=1
+          go vet ./...
+          go build ./cmd/db-manager
+      - name: Fuzz the SQL splitter
+        if: matrix.part == 'rest' && needs.level.outputs.level == 'full'
+        run: go test ./internal/sqlsplit -run '^$' -fuzz FuzzSplit -fuzztime=10s -parallel=2
+
+  live:
+    needs: level
+    if: needs.level.outputs.level != 'docs' && needs.level.outputs.areas != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        area: ${{ fromJSON(needs.level.outputs.areas) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Fetch modules (some checks run with GOPROXY=off)
+        run: go mod download
+      - name: Contract and live checks
+        env:
+          AREA: ${{ matrix.area }}
+        run: python3 scripts/test_level.py run "$AREA"
+
+  web:
+    needs: level
+    if: needs.level.outputs.level != 'docs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26.12.1'
+      - name: Pinned assets and contracts offline
+        run: |
+          python3 scripts/build-web.py --check
+          python3 -B scripts/test-build-web.py
+      - name: Reproduce the approved public web source
+        run: |
+          python3 scripts/build-web.py
+          git diff --exit-code -- internal/webui/static internal/webui/assets-manifest.json
+      - name: CLI, Compose, Chromium, SQLite and PostgreSQL TLS
+        run: python3 scripts/test-web-integration.py --browser-deps
+
+  deploy:
+    needs: level
+    if: needs.level.outputs.level == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Deploy scripts
+        run: python3 scripts/test-deploy-scripts.py
+      - name: Compose and isolated Swarm
+        run: python3 scripts/test-deployment.py
+
+  site:
+    needs: level
+    if: needs.level.outputs.site == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/site-build
+
+  # Runs after the tests: main gets `latest` (which servers update from) only from a green full run.
+  image:
+    needs: [level, docs, go, live, web, deploy, site]
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && needs.level.outputs.level != 'docs' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/magicalwig34653/db-manager
+      PUSH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Bei ghcr.io anmelden (nur Push-Ereignisse)
+        if: env.PUSH == 'true'
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tags und OCI-Labels bestimmen
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' && needs.level.outputs.level == 'full' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          labels: |
+            org.opencontainers.image.source=https://github.com/MagicalWig34653/db-manager
+            org.opencontainers.image.licenses=AGPL-3.0-only
+      - name: Änderungsliste für das Update-Skript erzeugen
+        id: changes
+        run: echo "value=$(scripts/image-changes.sh --label)" >> "$GITHUB_OUTPUT"
+      - name: Image bauen und bei Push-Ereignissen veröffentlichen
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            ${{ steps.meta.outputs.labels }}
+            org.dbmanager.changes=${{ steps.changes.outputs.value }}
+          provenance: false
+          sbom: false
+
+  gate:
+    name: test-scope (${{ needs.level.outputs.level || 'unknown' }})
+    needs: [level, docs, go, live, web, deploy, site, image]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Every job needed for this level succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/test_level.py gate

@@ -205,6 +205,13 @@ func TestOverviewValidation(t *testing.T) {
 	requireMutationCode(t, err, "invalid_overview")
 }
 
+func TestOverviewParamsDefaults(t *testing.T) {
+	limit, offset, timeout, err := overviewParams(0, 0, 0)
+	if err != nil || limit != core.OverviewDefaultLimit || offset != 0 || timeout.Milliseconds() != int64(core.OverviewDefaultTimeoutMS) {
+		t.Fatalf("defaults: %d %d %s %v", limit, offset, timeout, err)
+	}
+}
+
 func TestLiveOverview(t *testing.T) {
 	for _, test := range []struct{ name, driver, variable string }{{"mysql", "mysql", "DBM_TEST_MYSQL_PORT"}, {"maria", "mysql", "DBM_TEST_MARIA_PORT"}, {"postgres", "postgres", "DBM_TEST_POSTGRES_PORT"}} {
 		t.Run(test.name, func(t *testing.T) {

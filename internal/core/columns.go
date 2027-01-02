@@ -65,12 +65,12 @@ func ColumnsCapabilities() dbplan.Capabilities {
 	for _, driver := range []string{"sqlite", "mysql", "postgres"} {
 		actions := map[string]dbplan.Capability{}
 		for _, action := range []string{"add", "change", "rename", "drop", "reorder", "generated"} {
-			cap := dbplan.Capability{Support: "limited", Reason: "Feste Typen; Sperren und Datenverlust möglich. Tatsächliche DB-Rechte gelten."}
+			cap := dbplan.Capability{Support: "limited", Reason: "Nur die angebotenen Datentypen. Die Tabelle kann während der Änderung gesperrt sein, und Daten können verloren gehen. Es gelten deine Rechte in der Datenbank."}
 			if action == "generated" {
-				cap = dbplan.Capability{Support: "unsupported", Reason: "Generierte Ausdrücke sind nach E5 nicht freigegeben."}
+				cap = dbplan.Capability{Support: "unsupported", Reason: "Berechnete Spalten lassen sich hier nicht anlegen oder ändern."}
 			}
 			if driver == "sqlite" && (action == "change" || action == "reorder") || driver == "postgres" && action == "reorder" {
-				cap = dbplan.Capability{Support: "unsupported", Reason: "Kein Tabellenneuaufbau; diese ALTER-Operation ist nicht verfügbar."}
+				cap = dbplan.Capability{Support: "unsupported", Reason: "Diese Änderung ist bei dieser Datenbank nicht möglich, ohne die Tabelle neu aufzubauen."}
 			}
 			actions[action] = cap
 		}

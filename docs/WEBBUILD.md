@@ -263,3 +263,21 @@ Das Lock pinnt Web-Branch `release/pin-bundle6` auf `3e422ddd71bd32219f062c39add
 
 - **Precache:** 5 143 647 Bytes (4,91 MiB) ohne `sw.js`, 52 Dateien, davon 4 954 724 Bytes unter `assets/` (42 Chunks). Grenzen `MAX_PRECACHE_BYTES` 8 MiB und `MAX_CHUNKS` 64 eingehalten.
 - Neu eingebettet: CodeMirror-SQL-Editor (W-P16, eigener lazy Chunk) und Config-Store-Oberfläche (W-P20). Details und Prüfungen: [PIN-BUNDLE-6](handoffs/PIN-BUNDLE-6.md).
+
+## Pin auf den HIG-Stand (25.12.2026)
+
+Das Lock pinnt db-manager-web `main` auf `d58394dce2132679ea8f5d3b4744acdd1a19e389` (Web-PR 12 samt PR 8 bis 11).
+Die Vertragsdateien, das npm-Lockfile und die Werkzeugversionen sind unverändert.
+
+## Pin auf die Menüs am Handy und Tablet (29.12.2026)
+
+Das Lock pinnt db-manager-web `main` auf `f4a038e5ef3cc5559bba5f6c9719ce0eba765ca1` (Web-PR 13 bis 16): zwei Auswahlmenüs statt der
+Reiterzeilen an Handy und Tablet, eingeklappter Hinweis im SQL-Stapel, Spaltenaktionen neben dem Namen am Tablet, umbrechende
+Dialogknöpfe. Verträge, npm-Lockfile und Werkzeugversionen sind unverändert. `tests/web-runtime/compact.spec.ts` prüft die Menüs
+und den Hinweis in der eingebetteten Oberfläche.
+
+## Pin auf die Korrekturen für kleine Fenster (29.12.2026)
+
+Das Lock pinnt db-manager-web `main` auf `797600d04b32aa10df8257ebb56fef959d395320` (Web-PR 17): Datenbanksysteme im Verbinden-Dialog untereinander,
+Hinweis „Weitere Einträge“ im abgeschnittenen Auswahlmenü, in Suche, Ersetzen und Spalten Alltagssprache mit eingeklappten
+Grenzen. Verträge, npm-Lockfile und Werkzeugversionen sind unverändert.

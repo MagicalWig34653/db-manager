@@ -8,7 +8,7 @@ benötigt; Git/GitHub CLI zusätzlich für Veröffentlichung.
 
 ## Go und Container prüfen
 
-Go ab 1.26 gemäß `go.mod`; lokal geprüft mit 1.27.1. Im Repository:
+Go ab 1.26 gemäß `go.mod`; lokal geprüft mit 1.27.5. Im Repository:
 
 ```sh
 go test -race -count=1 ./...

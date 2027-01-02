@@ -135,15 +135,15 @@ die Dateien werden nach jedem Lauf entfernt; nach einem Abbruch (etwa SIGTERM w�
 
 ## Container-Image
 
-Der Workflow `.github/workflows/image.yml` baut das `Dockerfile` für `linux/amd64` und
-veröffentlicht es als `ghcr.io/magicalwig34653/db-manager`. Gepusht wird nur bei Push auf
-`main` und bei Tags `v*`; Pull Requests bauen ohne Push. Es gibt keine Provenienz-,
-SBOM- oder Signaturaussage; `arm64` wird nicht gebaut.
+Der Job `image` in `.github/workflows/tests.yml` baut das `Dockerfile` für `linux/amd64` und
+`linux/arm64` und veröffentlicht es als `ghcr.io/magicalwig34653/db-manager`. Gepusht wird nur von
+`main` und bei Tags `v*`, erst nach den Tests; Pull Requests bauen ohne Push, reine Doku-Änderungen
+bauen kein Image. Es gibt keine Provenienz-, SBOM- oder Signaturaussage.
 
 | Tag | Bedeutung |
 | --- | --- |
 | `sha-<kurz>` | unveränderlicher Quellstand (kurzer Commit-SHA) |
-| `latest` | aktueller Stand von `main` |
+| `latest` | letzter Stand von `main` mit grünem vollem Testlauf (spätestens nach dem Nachtlauf), auch Versions-Tags |
 | `1.2.3`, `1.2` | Versions-Tags bei Git-Tag `v1.2.3` |
 
 OCI-Labels: `source` (Repository) und `licenses` (`AGPL-3.0-only`). Für reproduzierbare

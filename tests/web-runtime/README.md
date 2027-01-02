@@ -49,3 +49,7 @@ Expression/Include/Check, bekannte leere Bezeichner und echte verspätete Antwor
 nach Tokenwechsel. Der gezielt injizierte v5-HTTP404-Kompatibilitätsfall ist ausdrücklich
 synthetisch; alle übrigen Struktur-/Wertantworten kommen aus echten Datenbanken.
 Keine vollständige native/MySQL-/MariaDB-Browserfreigabe aus diesen zwei Engines.
+
+`compact.spec.ts` prüft in der eingebetteten Oberfläche (SQLite) Handy, Tablet und Rechner: zwei Auswahlmenüs statt der
+Reiterzeilen auf kleinen Geräten, unveränderte Reiter am Rechner, eingeklappter SQL-Stapel-Hinweis.
+Am Handy prüft es außerdem, dass ein Tippfehler und eine unbekannte Tabelle ihre Ursache nennen (`X-Error-Cause`).

@@ -237,6 +237,10 @@ func engineError(w http.ResponseWriter, err error) {
 	}
 	var public *core.Error
 	if errors.As(err, &public) {
+		if public.Cause != "" {
+			// A header, so that the strict error body of existing paths stays unchanged.
+			w.Header().Set("X-Error-Cause", public.Cause)
+		}
 		fail(w, 422, public.Code, public.Message)
 		return
 	}

@@ -14,8 +14,8 @@ async function connect(page: Page, driver: string) {
     );
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Backend-Zugang' }).click();
-  await page.getByLabel('Zugriffstoken').fill(config.token);
+  await page.getByRole('button', { name: 'Serverzugang' }).click();
+  await page.getByLabel('Zugangsschlüssel').fill(config.token);
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await page.getByRole('button', { name: 'Verbindung hinzufügen', exact: true }).first().click();
   if (driver === 'postgresql') await page.getByRole('button', { name: 'PostgreSQL' }).click();
@@ -204,8 +204,8 @@ for (const driver of ['sqlite', 'postgresql']) {
     const started = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Ergebnis herunterladen', exact: true }).click();
     const pendingFile = await started;
-    await page.getByRole('button', { name: 'Backend-Zugang' }).click();
-    await page.getByLabel('Zugriffstoken').fill(config.invalidToken);
+    await page.getByRole('button', { name: 'Serverzugang' }).click();
+    await page.getByLabel('Zugangsschlüssel').fill(config.invalidToken);
     await page.getByRole('button', { name: 'Übernehmen' }).click();
     await expect(page.getByRole('button', { name: 'Ergebnis herunterladen' })).toHaveCount(0);
     expect(

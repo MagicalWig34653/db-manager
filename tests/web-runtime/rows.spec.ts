@@ -25,8 +25,8 @@ async function connect(page: Page, driver: string) {
     );
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Backend-Zugang' }).click();
-  await page.getByLabel('Zugriffstoken').fill(config.token);
+  await page.getByRole('button', { name: 'Serverzugang' }).click();
+  await page.getByLabel('Zugangsschlüssel').fill(config.token);
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await page.getByRole('button', { name: 'Verbindung hinzufügen', exact: true }).first().click();
   if (driver === 'postgresql') await page.getByRole('button', { name: 'PostgreSQL' }).click();
@@ -214,8 +214,8 @@ for (const driver of ['sqlite', 'postgresql']) {
     release();
     await expect(page.getByRole('dialog').getByRole('alert')).toContainText('unbekannt');
     await page.getByRole('button', { name: 'Entwurf verwerfen und Daten neu laden' }).click();
-    await page.getByRole('button', { name: 'Backend-Zugang' }).click();
-    await page.getByLabel('Zugriffstoken').fill(config.invalidToken);
+    await page.getByRole('button', { name: 'Serverzugang' }).click();
+    await page.getByLabel('Zugangsschlüssel').fill(config.invalidToken);
     await page.getByRole('button', { name: 'Übernehmen' }).click();
     await expect(page.getByText('Nicht verbunden', { exact: true })).toBeVisible();
     await expect(

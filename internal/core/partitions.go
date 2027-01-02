@@ -98,15 +98,15 @@ func PartitionsCapabilities() dbplan.Capabilities {
 	actions := []string{"inspect", "define", "add", "drop", "reorganize", "coalesce", "remove", "analyze", "check", "optimize", "rebuild", "repair", "truncate", "attach", "detach"}
 	for _, a := range actions {
 		c.Set("sqlite", a, dbplan.Capability{Support: dbplan.Unsupported, Reason: "SQLite unterstützt keine Partitionierung."})
-		my := dbplan.Capability{Support: dbplan.Limited, Reason: "Server und Speicherengine entscheiden über Unterstützung; DDL kann sperren und implizit committen. Strukturierte Definitionen verwenden eine Katalogspalte, keine freien Ausdrücke; keine Subpartitionen."}
+		my := dbplan.Capability{Support: dbplan.Limited, Reason: "Ob das geht, hängt vom Server und der Tabellenart ab. Die Tabelle kann gesperrt sein, und die Änderung lässt sich nicht zurücknehmen. Aufgeteilt wird nach einer Spalte, ohne Unterpartitionen."}
 		if a == "attach" || a == "detach" {
-			my = dbplan.Capability{Support: dbplan.Unsupported, Reason: "ATTACH/DETACH ist hier nur für deklarative PostgreSQL-Partitionen verfügbar."}
+			my = dbplan.Capability{Support: dbplan.Unsupported, Reason: "Anhängen und Abtrennen gibt es nur bei PostgreSQL-Partitionen."}
 		}
 		c.Set("mysql", a, my)
-		pg := dbplan.Capability{Support: dbplan.Unsupported, Reason: "Kein direktes Gegenstück für bestehende deklarative PostgreSQL-Tabellen; kein automatischer Tabellenumbau."}
+		pg := dbplan.Capability{Support: dbplan.Unsupported, Reason: "PostgreSQL kann eine bestehende Tabelle nicht nachträglich aufteilen."}
 		switch a {
 		case "inspect", "add", "attach", "detach", "drop", "truncate", "analyze":
-			pg = dbplan.Capability{Support: dbplan.Limited, Reason: "Nur deklarative Partitionierung; ADD erzeugt CREATE TABLE PARTITION OF. ANALYZE pro Kind; kein freies SQL in Grenzen."}
+			pg = dbplan.Capability{Support: dbplan.Limited, Reason: "Nur bei Tabellen, die schon aufgeteilt angelegt wurden. Eine neue Partition wird als eigene Tabelle angelegt, und Analysieren läuft je Partition."}
 		}
 		c.Set("postgres", a, pg)
 	}

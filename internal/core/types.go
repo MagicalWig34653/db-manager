@@ -80,6 +80,8 @@ type Engine interface {
 type Error struct {
 	Code    string
 	Message string
+	// Cause is a coarse, safe reason of a database_error, sent as a response header.
+	Cause string
 }
 
 func (e *Error) Error() string { return e.Message }
