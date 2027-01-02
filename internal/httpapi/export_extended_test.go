@@ -93,6 +93,11 @@ func TestExtendedExportHTTP(t *testing.T) {
 			t.Fatal("invalid options accepted", extra, got)
 		}
 	}
+	// The reason from request validation reaches the client.
+	named := send("POST", "/api/v21/export", `{"connection":{"driver":"sqlite","database":"extended"},"scope":"tables","tables":[{"name":"data"}],"format":"sql","structure":true,"objects":["views"]}`, "token")
+	if named.Code != 400 || !strings.Contains(named.Body.String(), "Tabellenauswahl") {
+		t.Fatal(named.Code, named.Body.String())
+	}
 	if got := send("GET", "/api/v21/export", "", "token").Code; got != 405 {
 		t.Fatal(got)
 	}
