@@ -119,7 +119,12 @@ func (a *API) exportDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	request, err := core.NormalizeExtendedExport(request)
 	if err != nil {
-		fail(w, 400, "invalid_export", "Exportoptionen sind ungültig oder nicht unterstützt.")
+		message := "Exportoptionen sind ungültig oder nicht unterstützt."
+		var public *core.Error
+		if errors.As(err, &public) {
+			message = public.Message
+		}
+		fail(w, 400, "invalid_export", message)
 		return
 	}
 	engine, ok := a.engine.(core.ExportEngine)
